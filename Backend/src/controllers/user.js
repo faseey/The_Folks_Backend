@@ -3,8 +3,10 @@ const bcrypt = require('bcryptjs');
 
 
 async function userSignup(req, res) {
+   console.log("🟢 START - in signup function");
   try {
     const { email, username, password } = req.body;
+    console.log("📨 req.body:", req.body);
 
     // Validation
     if (!email || !password) {
@@ -57,5 +59,32 @@ async function userSignup(req, res) {
     res.status(500).json({ error: 'Server error' });
   }
 };
+async function userLogin(req, res) {
+    console.log("in login");
+  try {
+    const { email, password } = req.body;
 
-module.exports = { userSignup };
+    // Find user
+    const user = await prisma.user.findUnique({
+      where: { email }
+    });
+
+    if (!user) {
+      return res.status(400).json({ error: 'Invalid email or password' });
+    }
+
+    // Compare password with stored hash
+    const isPasswordValid = await bcrypt.compare(password, user.password_hash);
+
+    if (!isPasswordValid) {
+      return res.status(400).json({ error: 'Invalid email or password' });
+    }
+
+    // Password is correct!
+    res.json({ message: 'Login successful' });
+
+  } catch (error) {
+    res.status(500).json({ error: 'Server error' });
+  }
+};
+module.exports = { userSignup ,userLogin};
