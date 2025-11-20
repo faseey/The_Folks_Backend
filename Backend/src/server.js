@@ -19,9 +19,9 @@ app.use(cookieParser());
 app.use("/api/user" , userRoute);
 
 process.on('SIGINT', async () => {
-  console.log('\n🛑 Shutting down gracefully...');
+  console.log('\n Shutting down gracefully...');
   await prisma.$disconnect();
-  console.log('✅ Database disconnected');
+  console.log(' Database disconnected');
   process.exit(0);
 });
 

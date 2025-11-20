@@ -1,34 +1,35 @@
-const prisma = require('../config/database.js');
-const bcrypt = require('bcryptjs');
-
+const prisma = require("../config/database.js");
+const bcrypt = require("bcryptjs");
+const { createTokenForUser } = require("../services/authentication.js");
 
 async function userSignup(req, res) {
-   console.log("🟢 START - in signup function");
+  console.log("🟢 START - in signup function");
   try {
     const { email, username, password } = req.body;
     console.log("📨 req.body:", req.body);
 
     // Validation
     if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password are required' });
+      return res.status(400).json({ error: "Email and password are required" });
     }
 
     if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+      return res
+        .status(400)
+        .json({ error: "Password must be at least 6 characters" });
     }
 
     // Check if user already exists
     const existingUser = await prisma.user.findFirst({
       where: {
-        OR: [
-          { email: email },
-          { username: username }
-        ]
-      }
+        OR: [{ email: email }, { username: username }],
+      },
     });
 
     if (existingUser) {
-      return res.status(400).json({ error: 'Email or username already exists' });
+      return res
+        .status(400)
+        .json({ error: "Email or username already exists" });
     }
 
     // Hash password
@@ -41,50 +42,58 @@ async function userSignup(req, res) {
         email,
         username: username || null,
         password_hash,
-        role: 'customer',
-        is_active: true
-      }
+        role: "customer",
+        is_active: true,
+      },
     });
 
     // Don't send password back
     const { password_hash: _, ...userWithoutPassword } = newUser;
 
     res.status(201).json({
-      message: 'User created successfully',
-      user: userWithoutPassword
+      message: "User created successfully",
+      user: userWithoutPassword,
     });
-
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: 'Server error' });
+    res.status(500).json({ error: "Server error" });
   }
-};
+}
 async function userLogin(req, res) {
-    console.log("in login");
+  console.log("in login");
   try {
     const { email, password } = req.body;
 
     // Find user
     const user = await prisma.user.findUnique({
-      where: { email }
+      where: { email },
     });
 
     if (!user) {
-      return res.status(400).json({ error: 'Invalid email or password' });
+      return res.status(400).json({ error: "Invalid email or password" });
     }
 
     // Compare password with stored hash
     const isPasswordValid = await bcrypt.compare(password, user.password_hash);
 
     if (!isPasswordValid) {
-      return res.status(400).json({ error: 'Invalid email or password' });
+      return res.status(400).json({ error: "Invalid email or password" });
     }
-
     // Password is correct!
-    res.json({ message: 'Login successful' });
+    const token = createTokenForUser(user);
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: false, // use false for Postman/localhost
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
 
+    return res.json({
+      message: "Login successful",
+      token,
+    });
   } catch (error) {
-    res.status(500).json({ error: 'Server error' });
+    res.status(500).json({ error: "Server error" });
   }
-};
-module.exports = { userSignup ,userLogin};
+}
+module.exports = { userSignup, userLogin };
