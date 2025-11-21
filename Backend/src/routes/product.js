@@ -8,8 +8,8 @@ router.get("/", productController.getAllProducts);
 // Fetch by gender
 router.get("/gender/:gender", productController.getProductsByGender);
 
-// Fetch by category
-router.get("/category/:categoryId", productController.getProductsByCategory);
+// Fetch by category and gender
+router.get("/category/:name/:gender", productController.getProductsByCategory);
 
 // Fetch single product
 router.get("/:id", productController.getProductById);

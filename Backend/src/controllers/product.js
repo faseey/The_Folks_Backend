@@ -19,7 +19,7 @@ async function getProductById(req, res) {
     const { id } = req.params;
     const product = await prisma.product.findUnique({
       where: { product_id: parseInt(id) },
-      include: { images: true, category: true }
+      include: { images: true, category: true,productVariants: true }
     });
     if (!product) return res.status(404).json({ error: "Product not found" });
     res.json(product);
@@ -72,14 +72,36 @@ async function getProductsByGender(req, res) {
   res.json(products);
 }
 
-// Example: fetch by category
+
+
 async function getProductsByCategory(req, res) {
-  const { categoryId } = req.params;
-  const products = await prisma.product.findMany({
-    where: { category_id: parseInt(categoryId) },
-    include: { images: true, category: true },
-  });
-  res.json(products);
+  try {
+    const { name,gender } = req.params;
+
+    // Find the category by name
+    const category = await prisma.category.findUnique({
+      where: { name: name }, // no parseInt needed
+    });
+
+    if (!category) {
+      return res.status(404).json({ error: "Category not found" });
+    }
+
+    // Fetch all products in that category
+    const products = await prisma.product.findMany({
+      where: { category_id: category.category_id , gender:gender },
+      include: {
+        images: true,
+        productVariants: false,
+        category: false,
+      },
+    });
+
+    res.json(products);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Something went wrong" });
+  }
 }
 
 
