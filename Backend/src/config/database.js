@@ -1,4 +1,4 @@
-const { PrismaClient } = require('../generated/prisma/index.js');
+const { PrismaClient } = require('../generated/prisma');
 
 const prisma = new PrismaClient({
   log: ['query', 'error', 'warn'],

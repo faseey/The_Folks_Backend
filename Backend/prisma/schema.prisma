@@ -9,13 +9,110 @@ datasource db {
 }
 
 model User {
-  user_id       Int      @id @default(autoincrement())
-  email         String   @unique
-  username      String?  @unique
+  user_id       Int       @id @default(autoincrement())
+  email         String    @unique
+  username      String?   @unique
   password_hash String
-  role String @default("customer")
-  is_active     Boolean  @default(true)
+  role          String    @default("customer")
+  is_active     Boolean   @default(true)
   last_login    DateTime?
-  created_at    DateTime @default(now())
-  updated_at    DateTime @updatedAt
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+}
+
+// model UserProfile {
+//   profile_id   Int        @id @default(autoincrement())
+//   user_id      Int        @unique
+//   first_name   String?
+//   last_name    String?
+//   phone        String?
+//   addresses    Address[]
+//   user         User       @relation(fields: [user_id], references: [user_id])
+// }
+
+// model Address {
+//   address_id   Int      @id @default(autoincrement())
+//   profile_id   Int
+//   label        String?  // "Home", "Office" etc.
+//   full_name    String
+//   phone        String
+//   address      String
+//   city         String
+//   postal_code  String
+//   country      String
+//   userProfile  UserProfile @relation(fields: [profile_id], references: [profile_id])
+// }
+enum Gender {
+  MEN
+  WOMEN
+  UNISEX
+}
+
+model Category {
+  category_id Int       @id @default(autoincrement())
+  name        String    @unique
+  products    Product[]
+}
+
+model Product {
+  product_id      Int              @id @default(autoincrement())
+  name            String
+  description     String?
+  price           Decimal
+  gender          Gender
+  is_new_arrival  Boolean          @default(false)
+  category_id     Int
+  category        Category         @relation(fields: [category_id], references: [category_id])
+  images          ProductImage[]
+  created_at      DateTime         @default(now())
+  updated_at DateTime @updatedAt @default(now())
+  productVariants ProductVariant[]
+}
+
+model ProductImage {
+  image_id   Int     @id @default(autoincrement())
+  product_id Int
+  url        String  @unique
+  product    Product @relation(fields: [product_id], references: [product_id], onDelete: Cascade)
+}
+
+enum ShirtSize {
+  XS
+  S
+  M
+  L
+  XL
+  XXL
+}
+
+enum PantSize {
+  W28_L30
+  W30_L32
+  W32_L34
+  W34_L36
+}
+
+enum ShoeSize {
+  EU38
+  EU39
+  EU40
+  EU41
+  EU42
+  EU43
+}
+
+model ProductVariant {
+  variant_id Int        @id @default(autoincrement())
+  product_id Int
+  // category-specific size fields
+  shirtSize  ShirtSize? // only used if category = shirts
+  pantSize   PantSize? // only used if category = pants
+  shoeSize   ShoeSize? // only used if category = shoes
+
+  color   String?
+  stock   Int
+  product Product @relation(fields: [product_id], references: [product_id], onDelete: Cascade)
+
+  @@unique([product_id, shirtSize, pantSize, shoeSize, color])
+
 }

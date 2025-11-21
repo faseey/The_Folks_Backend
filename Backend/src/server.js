@@ -7,7 +7,8 @@ const PORT =3000;
 const app = express()
 
 //ROUTES//
-const userRoute = require("./routes/user");
+const userRoutes = require("./routes/user");
+const productRoutes = require("./routes/product");
 
 
 //MIDDLEWARES//
@@ -15,9 +16,11 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true })); 
 app.use(cookieParser());
 
+//APIS
+app.use("/api/user" , userRoutes);
+app.use("/api/products", productRoutes);
 
-app.use("/api/user" , userRoute);
-
+//EXIT
 process.on('SIGINT', async () => {
   console.log('\n Shutting down gracefully...');
   await prisma.$disconnect();
