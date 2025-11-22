@@ -9,6 +9,7 @@ const app = express()
 //ROUTES//
 const userRoutes = require("./routes/user");
 const productRoutes = require("./routes/product");
+const cartRoutes = require("./routes/cart");
 
 
 //MIDDLEWARES//
@@ -19,6 +20,7 @@ app.use(cookieParser());
 //APIS
 app.use("/api/user" , userRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/cart", cartRoutes);
 
 //EXIT
 process.on('SIGINT', async () => {
