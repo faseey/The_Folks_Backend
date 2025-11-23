@@ -21,9 +21,10 @@ async function addToCart(req, res) {
       });
     }
 
+    console.log(variant_id, "variant");
     // 2️ Fetch product and variant
     const variant = await prisma.productVariant.findUnique({
-      where: { variant_id },
+      where: { variant_id , product_id },
       include: { product: true },
     });
 
@@ -77,4 +78,145 @@ async function addToCart(req, res) {
   }
 };
 
-module.exports = {addToCart}
+
+async function getCart(req, res){
+  try {
+    const cartId = parseInt(req.params.cartId);
+
+    if (!cartId) {
+      return res.status(400).json({ message: "cartId required" });
+    }
+
+    const cart = await prisma.cart.findUnique({
+      where: { cart_id: cartId },
+      include: {
+        items: {
+          include: {
+            product: {
+              include: { images: true },
+            },
+            variant: true,
+          },
+        },
+      },
+    });
+
+    if (!cart) {
+      return res.status(404).json({ message: "Cart not found" });
+    }
+
+    // ---------- Format Response ----------
+    const formattedItems = cart.items.map((item) => {
+      const basePrice = Number(item.product.price);
+      const discountPercentage = item.product.discount_percentage || 0;
+      const discountedPrice = basePrice - (basePrice * discountPercentage) / 100;
+
+      return {
+        cart_item_id: item.cart_item_id,
+        quantity: item.quantity,
+
+        // product info
+        product_id: item.product_id,
+        name: item.product.name,
+        image: item.product.images[0]?.url || null,
+
+        // prices
+        base_price: basePrice,
+        discount_percentage: discountPercentage,
+        discounted_price: discountedPrice,
+        subtotal: discountedPrice * item.quantity,
+
+        // variant info
+        variant_id: item.variant_id,
+        variant: item.variant,
+      };
+    });
+
+    const total = formattedItems.reduce(
+      (sum, item) => sum + item.subtotal,
+      0
+    );
+
+    return res.json({
+      cart_id: cart.cart_id,
+      user_id: cart.user_id,
+      items: formattedItems,
+      total,
+    });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+async function removeCartItem(req, res)  {
+  try {
+    const cartItemId = parseInt(req.params.cartItemId);
+
+    if (!cartItemId) {
+      return res.status(400).json({ message: "cartItemId is required" });
+    }
+
+    // Check if item exists
+    const cartItem = await prisma.cartItem.findUnique({
+      where: { cart_item_id: cartItemId },
+    });
+
+    if (!cartItem) {
+      return res.status(404).json({ message: "Cart item not found" });
+    }
+
+    // Delete item
+    await prisma.cartItem.delete({
+      where: { cart_item_id: cartItemId },
+    });
+
+    return res.json({
+      message: "Item removed from cart",
+      removed_item_id: cartItemId
+    });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+async function clearCart  (req, res) {
+  try {
+    const cartId = parseInt(req.params.cartId);
+
+    if (!cartId) {
+      return res.status(400).json({ message: "cartId is required" });
+    }
+
+    // Check if cart exists
+    const cart = await prisma.cart.findUnique({
+      where: { cart_id: cartId },
+      include: { items: true },
+    });
+
+    if (!cart) {
+      return res.status(404).json({ message: "Cart not found" });
+    }
+
+    if (cart.items.length === 0) {
+      return res.json({ message: "Cart is already empty" });
+    }
+
+    // Delete all cart items in one query
+    await prisma.cartItem.deleteMany({
+      where: { cart_id: cartId },
+    });
+
+    return res.json({
+      message: "Cart cleared successfully",
+      cart_id: cartId,
+    });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+module.exports = {addToCart, getCart , removeCartItem , clearCart}
