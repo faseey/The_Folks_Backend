@@ -3,7 +3,7 @@ const bcrypt = require("bcryptjs");
 const { createTokenForUser } = require("../services/authentication.js");
 
 async function userSignup(req, res) {
-  console.log("🟢 START - in signup function");
+  console.log("START - in signup function");
   try {
     const { email, username, password } = req.body;
     console.log("📨 req.body:", req.body);

@@ -9,40 +9,32 @@ datasource db {
 }
 
 model User {
-  user_id       Int       @id @default(autoincrement())
-  email         String    @unique
-  username      String?   @unique
+  user_id       Int          @id @default(autoincrement())
+  email         String       @unique
+  username      String?      @unique
   password_hash String
-  role          String    @default("customer")
-  is_active     Boolean   @default(true)
+  role          String       @default("customer")
+  is_active     Boolean      @default(true)
   last_login    DateTime?
-  created_at    DateTime  @default(now())
-  updated_at    DateTime  @updatedAt
+  created_at    DateTime     @default(now())
+  updated_at    DateTime     @updatedAt
   carts         Cart[]
+  userProfile   UserProfile?
 }
 
-// model UserProfile {
-//   profile_id   Int        @id @default(autoincrement())
-//   user_id      Int        @unique
-//   first_name   String?
-//   last_name    String?
-//   phone        String?
-//   addresses    Address[]
-//   user         User       @relation(fields: [user_id], references: [user_id])
-// }
+model UserProfile {
+  profile_id  Int     @id @default(autoincrement())
+  user_id     Int     @unique
+  first_name  String
+  last_name   String
+  address     String
+  appartment  String?
+  phone       String
+  city        String
+  postal_code String
+  user        User    @relation(fields: [user_id], references: [user_id])
+}
 
-// model Address {
-//   address_id   Int      @id @default(autoincrement())
-//   profile_id   Int
-//   label        String?  // "Home", "Office" etc.
-//   full_name    String
-//   phone        String
-//   address      String
-//   city         String
-//   postal_code  String
-//   country      String
-//   userProfile  UserProfile @relation(fields: [profile_id], references: [profile_id])
-// }
 enum Gender {
   MEN
   WOMEN
@@ -50,29 +42,31 @@ enum Gender {
 }
 
 model Category {
-  category_id Int       @id @default(autoincrement())
-  name        String    @unique
-  products    Product[]
+  category_id         Int       @id @default(autoincrement())
+  name                String    @unique
+  discount_percentage Int? // nullable
+  products            Product[]
+  sizes               Size[] // link to allowed sizes
 }
 
 model Product {
-  product_id      Int @id @default(autoincrement())
-  name            String
-  description     String?
-  price           Decimal
+  product_id          Int              @id @default(autoincrement())
+  name                String
+  description         String?
+  sku                 String           @unique
+  price               Decimal
   discount_percentage Int?
-  gender          Gender
-  is_new_arrival  Boolean @default(false)
-  category_id     Int
-  category        Category @relation(fields: [category_id], references: [category_id])
-  images          ProductImage[]
-  created_at      DateTime @default(now())
-  updated_at      DateTime @default(now()) @updatedAt
-  productVariants ProductVariant[]
+  gender              Gender
+  is_new_arrival      Boolean          @default(false)
+  category_id         Int
+  category            Category         @relation(fields: [category_id], references: [category_id])
+  images              ProductImage[]
+  created_at          DateTime         @default(now())
+  updated_at          DateTime         @updatedAt
+  productVariants     ProductVariant[]
 
-  cartItems CartItem[] @relation(name: "ProductToCartItems")  // ✅ add this
+  cartItems CartItem[] @relation(name: "ProductToCartItems") // ✅ add this
 }
-
 
 model ProductImage {
   image_id   Int     @id @default(autoincrement())
@@ -81,53 +75,46 @@ model ProductImage {
   product    Product @relation(fields: [product_id], references: [product_id], onDelete: Cascade)
 }
 
-enum ShirtSize {
-  XS
-  S
-  M
-  L
-  XL
-  XXL
-}
-
-enum PantSize {
-  W28_L30
-  W30_L32
-  W32_L34
-  W34_L36
-}
-
-enum ShoeSize {
-  EU38
-  EU39
-  EU40
-  EU41
-  EU42
-  EU43
-}
-
 model ProductVariant {
-  variant_id Int @id @default(autoincrement())
+  variant_id Int     @id @default(autoincrement())
+  sku        String  @unique
   product_id Int
-  shirtSize  ShirtSize?
-  pantSize   PantSize?
-  shoeSize   ShoeSize?
+  size_id    Int // FK to Size table
   color      String?
-  stock      Int
+  stock      Int     @default(0) @db.SmallInt
   product    Product @relation(fields: [product_id], references: [product_id], onDelete: Cascade)
 
-  cartItems CartItem[] @relation(name: "VariantToCartItems")  // ✅ add this
+  cartItems CartItem[] @relation(name: "VariantToCartItems") // ✅ add this
+  size      Size       @relation(fields: [size_id], references: [size_id], onDelete: Restrict)
 
-  @@unique([product_id, shirtSize, pantSize, shoeSize, color])
+  @@unique([product_id, size_id, color])
+  @@index([product_id]) // Better performance
 }
 
+model Size {
+  size_id Int @id @default(autoincrement())
+
+  value         String // e.g., "M", "L", "XS", "42"
+  sort_order    Int? // for proper ordering (1=XS, 2=S, 3=M, etc.)
+  display_label String? // optional: "Medium" instead of "M"
+
+  category_id Int
+  category    Category         @relation(fields: [category_id], references: [category_id], onDelete: Cascade)
+  variants    ProductVariant[]
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  // Prevents duplicate sizes within a category
+  @@unique([category_id, value])
+}
 
 model Cart {
-  cart_id Int @id @default(autoincrement())
-  user_id Int? 
+  cart_id Int   @id @default(autoincrement())
+  user_id Int?
   user    User? @relation(fields: [user_id], references: [user_id])
 
-  items CartItem[] @relation(name: "CartToCartItems")  // one-to-many
+  items CartItem[] @relation(name: "CartToCartItems") // one-to-many
 
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
@@ -144,7 +131,7 @@ model CartItem {
 
   variant_id Int
   variant    ProductVariant @relation(name: "VariantToCartItems", fields: [variant_id], references: [variant_id])
-
+  sku          String 
   quantity Int @default(1)
 
   price_at_time    Decimal @db.Decimal(10, 2)
