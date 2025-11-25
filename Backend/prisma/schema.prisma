@@ -19,6 +19,7 @@ model User {
   created_at    DateTime     @default(now())
   updated_at    DateTime     @updatedAt
   carts         Cart[]
+  orders        Order[]
   userProfile   UserProfile?
 }
 
@@ -131,8 +132,8 @@ model CartItem {
 
   variant_id Int
   variant    ProductVariant @relation(name: "VariantToCartItems", fields: [variant_id], references: [variant_id])
-  sku          String 
-  quantity Int @default(1)
+  sku        String
+  quantity   Int            @default(1)
 
   price_at_time    Decimal @db.Decimal(10, 2)
   discount_at_time Decimal @db.Decimal(10, 2)
@@ -141,4 +142,52 @@ model CartItem {
 
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
+}
+
+model Order {
+  order_id       Int      @id @default(autoincrement())
+  user_id        Int?
+  status         String   @default("pending")
+  subtotal       Decimal  @db.Decimal(10, 2)
+  discount_total Decimal  @db.Decimal(10, 2)
+  shipping_fee   Decimal? @db.Decimal(10, 2)
+  tax_total      Decimal? @db.Decimal(10, 2)
+  total_amount   Decimal  @db.Decimal(10, 2)
+  payment_method String   @default("cash-on-dilevery")
+  placed_at      DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  items    OrderItem[]
+  shipping OrderShipping?
+  user     User?          @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+}
+
+model OrderShipping {
+  shipping_id Int   @id @default(autoincrement())
+  order_id    Int   @unique
+  order       Order @relation(fields: [order_id], references: [order_id])
+
+  first_name    String
+  last_name     String
+  phone         String
+  email         String?
+  address_line1 String
+  address_line2 String?
+  city          String
+  postal_code   String
+  country       String
+}
+
+model OrderItem {
+  order_item_id    Int     @id @default(autoincrement())
+  order_id         Int
+  order            Order   @relation(fields: [order_id], references: [order_id], onDelete: Cascade)
+  product_id       Int
+  variant_id       Int?
+  sku              String
+  quantity         Int
+  price_at_time    Decimal @db.Decimal(10, 2)
+  discount_at_time Decimal @db.Decimal(10, 2)
+  final_price      Decimal @db.Decimal(10, 2)
+  subtotal         Decimal @db.Decimal(10, 2)
 }
