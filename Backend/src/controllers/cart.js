@@ -479,7 +479,84 @@ async function clearCart(req, res) {
 }
 
 
+async function checkoutCart(req, res) {
+  try {
+    const { cartId } = req.params;
+    const cart = await prisma.cart.findUnique({
+      where: { cart_id: parseInt(cartId) },
+      include: {
+        items: {
+          include: {
+            product: true,
+            variant: true,
+          },
+        },
+      },
+    });
 
+    if (!cart) {
+      return res.status(404).json({ message: "Cart not found" });
+    }
+
+    // Step 1: Check stock for all items
+    const outOfStock = cart.items.filter(
+      (item) => item.quantity > item.variant.stock
+    );
+
+    if (outOfStock.length > 0) {
+      return res.status(400).json({
+        message: "Some items are out of stock",
+        items: outOfStock.map((item) => ({
+          product_id: item.product_id,
+          variant_id: item.variant_id,
+          requested_quantity: item.quantity,
+          available_stock: item.variant.stock,
+          product_name: item.product.name,
+        })),
+      });
+    }
+
+    // Step 2: All items in stock → calculate subtotal and total
+    const formattedItems = cart.items.map((item) => {
+      const basePrice = Number(item.product.price);
+      const discountPercentage = item.product.discount_percentage || 0;
+      const discountedPrice = basePrice - (basePrice * discountPercentage) / 100;
+
+      return {
+        cart_item_id: item.cart_item_id,
+        product_id: item.product_id,
+        variant_id: item.variant_id,
+        quantity: item.quantity,
+        base_price: basePrice,
+        discount_percentage: discountPercentage,
+        discounted_price: discountedPrice,
+        subtotal: discountedPrice * item.quantity,
+        variant: item.variant,
+      };
+    });
+
+    const total = formattedItems.reduce((sum, item) => sum + item.subtotal, 0);
+
+    // Step 3: Fetch contact info if user exists
+    let contactInfo = null;
+    if (cart.user_id) {
+      contactInfo = await prisma.userProfile.findUnique({
+        where: { user_id: cart.user_id },
+      });
+    }
+
+    return res.json({
+      cart_id: cart.cart_id,
+      user_id: cart.user_id,
+      items: formattedItems,
+      total,
+      contact_info: contactInfo || null,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Server error" });
+  }
+}
 
 
 module.exports = {
