@@ -1,10 +1,16 @@
 require("dotenv").config();
+const cors = require("cors");
 const express = require("express")
 const path = require("path")
 const cookieParser = require('cookie-parser')
 const prisma = require("./config/database");
 const PORT =3000;
 const app = express()
+//cors
+app.use(cors({
+  origin: "http://localhost:5173",
+  credentials: true,
+}));
 
 //ROUTES//
 const userRoutes = require("./routes/user");
