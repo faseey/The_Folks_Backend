@@ -81,13 +81,14 @@ model ProductVariant {
   sku        String  @unique
   product_id Int
   size_id    Int // FK to Size table
+  size       String 
   color      String?
   stock      Int     @default(0) @db.SmallInt
   product    Product @relation(fields: [product_id], references: [product_id], onDelete: Cascade)
 
   cartItems CartItem[] @relation(name: "VariantToCartItems") // ✅ add this
-  size      Size       @relation(fields: [size_id], references: [size_id], onDelete: Restrict)
-
+  size_relation     Size       @relation(fields: [size_id], references: [size_id], onDelete: Restrict)
+ // size_relation Size  @relation(fields: [size_id], references: [size_id], onDelete: Restrict)
   @@unique([product_id, size_id, color])
   @@index([product_id]) // Better performance
 }
@@ -146,6 +147,7 @@ model CartItem {
 
 model Order {
   order_id       Int      @id @default(autoincrement())
+  cart_id         Int
   user_id        Int?
   status         String   @default("pending")
   subtotal       Decimal  @db.Decimal(10, 2)
