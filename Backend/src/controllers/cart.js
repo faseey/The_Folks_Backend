@@ -3,7 +3,7 @@ const prisma = require("../config/database");
 async function addToCart(req, res) {
 
     
-  try {
+  try { 
     const { user_id, product_id, variant_id, quantity = 1 } = req.body;
         if (!product_id || !variant_id) {
       return res.status(400).json({ error: "Product and variant are required" });
@@ -22,9 +22,10 @@ async function addToCart(req, res) {
     }
 
     console.log(variant_id, "variant");
+    console.log(product_id, "product");
     // 2️ Fetch product and variant
     const variant = await prisma.productVariant.findUnique({
-      where: { variant_id  },
+      where: { variant_id , product_id  },
       include: { product: true },
     });
 

@@ -9,6 +9,6 @@ router.get("/user/:userId", getUserCart);  // NEW
 router.put("/item/:cartItemId", updateCartItemQuantity);  // NEW
 router.delete("/item/:cartItemId", removeCartItem);
 router.delete("/:cartId/clear", clearCart);
-router.post("/checkout/:cartId" , checkoutCart)
+router.get("/checkout/:cartId" , checkoutCart)
 
 module.exports =  router;

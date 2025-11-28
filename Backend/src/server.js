@@ -17,6 +17,7 @@ app.use(cors({
 const userRoutes = require("./routes/user");
 const productRoutes = require("./routes/product");
 const cartRoutes = require("./routes/cart");
+const orderRoutes = require("./routes/order");
 
 
 //MIDDLEWARES//
@@ -28,6 +29,7 @@ app.use(cookieParser());
 app.use("/api/user" , userRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/cart", cartRoutes);
+app.use("/api/order", orderRoutes);
 
 //EXIT
 process.on('SIGINT', async () => {
