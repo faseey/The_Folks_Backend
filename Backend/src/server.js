@@ -6,6 +6,7 @@ const cookieParser = require('cookie-parser')
 const prisma = require("./config/database");
 const PORT =3000;
 const app = express()
+
 //cors
 app.use(cors({
   origin: "http://localhost:5173",
