@@ -1,4 +1,85 @@
 const prisma = require("../config/database");
+//const cloudinary = require("../config/cloudinary");
+const multer = require("multer");
+const path = require("path")
+
+
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    cb(null, path.resolve(`./public/uploads`));
+  },
+  filename: function (req, file, cb) {
+    const fileName = `${Date.now()}-${file.originalname}`
+    cb(null , fileName)
+  }
+});
+
+
+async function addProduct(req, res) {
+  try {
+    const {
+      name,
+      description,
+      sku,
+      price,
+      discount_percentage,
+      gender,
+      category_id,
+      is_new_arrival
+    } = req.body;
+
+    // Validate required fields
+    if (!name || !sku || !price || !gender || !category_id) {
+      return res.status(400).json({ message: "Missing required fields" });
+    }
+
+    // Step 1: Create the product
+    const product = await prisma.product.create({
+      data: {
+        name,
+        description,
+        sku,
+        price: parseFloat(price),
+        discount_percentage: discount_percentage
+          ? parseInt(discount_percentage)
+          : null,
+        gender,
+        is_new_arrival: is_new_arrival === "true",
+        category_id: parseInt(category_id)
+      }
+    });
+
+    // Step 2: Handle Multer uploaded images
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ message: "At least one image is required" });
+    }
+
+    const imagesData = req.files.map((file) => ({
+      product_id: product.product_id,
+      url: `/uploads/${file.filename}`
+    }));
+
+    // Step 3: Save images in the ProductImage table
+    await prisma.productImage.createMany({
+      data: imagesData
+    });
+
+    return res.status(201).json({
+      message: "Product created successfully",
+      product
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      message: "Something went wrong",
+      error: error.message
+    });
+  }
+};
+
+
 
 // Get all Products
 async function getAllProducts(req, res) {
@@ -111,5 +192,6 @@ module.exports = {
   updateProduct,
   deleteProduct,
   getProductsByGender,
-  getProductsByCategory
+  getProductsByCategory,
+  addProduct,
 };

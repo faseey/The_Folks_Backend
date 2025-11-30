@@ -1,7 +1,11 @@
 const express = require("express");
 const router = express.Router();
+const upload = require("../middlewares/upload")
 const productController = require("../controllers/product");
 
+
+//add prducts
+router.post("/add", upload.array("images", 5), productController.addProduct);
 // Fetch all products
 router.get("/", productController.getAllProducts);
 
