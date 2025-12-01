@@ -1,19 +1,17 @@
 const prisma = require("../config/database");
-//const cloudinary = require("../config/cloudinary");
+const cloudinary = require("../config/cloudinary");
 const multer = require("multer");
-const path = require("path")
-
+const path = require("path");
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
     cb(null, path.resolve(`./public/uploads`));
   },
   filename: function (req, file, cb) {
-    const fileName = `${Date.now()}-${file.originalname}`
-    cb(null , fileName)
-  }
+    const fileName = `${Date.now()}-${file.originalname}`;
+    cb(null, fileName);
+  },
 });
-
 
 async function addProduct(req, res) {
   try {
@@ -25,7 +23,7 @@ async function addProduct(req, res) {
       discount_percentage,
       gender,
       category_id,
-      is_new_arrival
+      is_new_arrival,
     } = req.body;
 
     // Validate required fields
@@ -33,7 +31,7 @@ async function addProduct(req, res) {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
-    // Step 1: Create the product
+    // Step 1: Create product entry
     const product = await prisma.product.create({
       data: {
         name,
@@ -45,47 +43,65 @@ async function addProduct(req, res) {
           : null,
         gender,
         is_new_arrival: is_new_arrival === "true",
-        category_id: parseInt(category_id)
-      }
+        category_id: parseInt(category_id),
+      },
     });
 
-    // Step 2: Handle Multer uploaded images
+    // Step 2: Validate images
     if (!req.files || req.files.length === 0) {
-      return res.status(400).json({ message: "At least one image is required" });
+      return res
+        .status(400)
+        .json({ message: "At least one image is required" });
     }
 
-    const imagesData = req.files.map((file) => ({
-      product_id: product.product_id,
-      url: `/uploads/${file.filename}`
-    }));
+    const uploadedImages = [];
+        console.log("in step 2");
+    // Upload each file to Cloudinary
+    for (const file of req.files) {
+      const uploadResult = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          { folder: "products" },
+          (error, result) => {
+            if (error) reject(error);
+            else resolve(result);
+          }
+        );
+        stream.end(file.buffer); // Send the buffer
+      });
 
-    // Step 3: Save images in the ProductImage table
+      uploadedImages.push({
+        product_id: product.product_id,
+        url: uploadResult.secure_url,
+      });
+    }
+
+    console.log("in step 3");
+    // Step 3: Save image URLs in DB
     await prisma.productImage.createMany({
-      data: imagesData
+      data: uploadedImages,
     });
 
     return res.status(201).json({
       message: "Product created successfully",
-      product
+      product,
+      images: uploadedImages,
     });
-
   } catch (error) {
     console.error(error);
 
     return res.status(500).json({
       message: "Something went wrong",
-      error: error.message
+      error: error.message,
     });
   }
-};
-
+}
 
 
 // Get all Products
 async function getAllProducts(req, res) {
   try {
     const products = await prisma.product.findMany({
-      include: { images: true, category: true }
+      include: { images: true, category: true },
     });
     res.json(products);
   } catch (err) {
@@ -100,7 +116,7 @@ async function getProductById(req, res) {
     const { id } = req.params;
     const product = await prisma.product.findUnique({
       where: { product_id: parseInt(id) },
-      include: { images: true, category: true,productVariants: true }
+      include: { images: true, category: true, productVariants: true },
     });
     if (!product) return res.status(404).json({ error: "Product not found" });
     res.json(product);
@@ -118,7 +134,7 @@ async function updateProduct(req, res) {
 
     const updatedProduct = await prisma.product.update({
       where: { product_id: parseInt(id) },
-      data
+      data,
     });
 
     res.json(updatedProduct);
@@ -134,7 +150,7 @@ async function deleteProduct(req, res) {
     const { id } = req.params;
 
     await prisma.product.delete({
-      where: { product_id: parseInt(id) }
+      where: { product_id: parseInt(id) },
     });
 
     res.json({ message: "Product deleted successfully" });
@@ -153,11 +169,9 @@ async function getProductsByGender(req, res) {
   res.json(products);
 }
 
-
-
 async function getProductsByCategory(req, res) {
   try {
-    const { name,gender } = req.params;
+    const { name, gender } = req.params;
 
     // Find the category by name
     const category = await prisma.category.findUnique({
@@ -170,7 +184,7 @@ async function getProductsByCategory(req, res) {
 
     // Fetch all products in that category
     const products = await prisma.product.findMany({
-      where: { category_id: category.category_id , gender:gender },
+      where: { category_id: category.category_id, gender: gender },
       include: {
         images: true,
         productVariants: false,
@@ -184,7 +198,6 @@ async function getProductsByCategory(req, res) {
     res.status(500).json({ error: "Something went wrong" });
   }
 }
-
 
 module.exports = {
   getAllProducts,
