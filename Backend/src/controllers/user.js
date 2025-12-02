@@ -90,7 +90,6 @@ async function userLogin(req, res) {
 
     return res.json({
       message: "Login successful",
-      "access_token": token,
     });
   } catch (error) {
     res.status(500).json({ error: "Server error" });
