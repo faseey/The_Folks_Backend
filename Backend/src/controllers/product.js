@@ -99,6 +99,7 @@ async function addProduct(req, res) {
 
 // Get all Products
 async function getAllProducts(req, res) {
+
   try {
     const products = await prisma.product.findMany({
       include: { images: true, category: true },

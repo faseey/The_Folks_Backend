@@ -5,7 +5,8 @@ const path = require("path")
 const cookieParser = require('cookie-parser')
 const prisma = require("./config/database");
 const PORT =3000;
-const app = express()
+const app = express();
+const {checkForAuthenticationCookie} = require("./middlewares/authentication")
 
 //cors
 app.use(cors({
@@ -24,7 +25,7 @@ const orderRoutes = require("./routes/order");
 app.use(express.json());
 app.use(express.urlencoded({ extended: true })); 
 app.use(cookieParser());
-app.use("/uploads", express.static(path.join(__dirname, "public/uploads")));
+app.use(checkForAuthenticationCookie("token"));
 
 
 //APIS

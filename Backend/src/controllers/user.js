@@ -81,12 +81,12 @@ async function userLogin(req, res) {
     }
     // Password is correct!
     const token = createTokenForUser(user);
-    // res.cookie("token", token, {
-    //   httpOnly: true,
-    //   secure: true, // use false for Postman/localhost
-    //   sameSite: "lax",
-    //   maxAge: 7 * 24 * 60 * 60 * 1000,
-    // });
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: true, // use false for Postman/localhost
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
 
     return res.json({
       message: "Login successful",

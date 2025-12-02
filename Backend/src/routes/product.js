@@ -3,7 +3,7 @@ const router = express.Router();
 const upload = require("../middlewares/upload")
 const productController = require("../controllers/product");
 
-
+//Admin specific routes
 //add prducts
 router.post("/add", upload.array("images", 5), productController.addProduct);
 // Fetch all products
