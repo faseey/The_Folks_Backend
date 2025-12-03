@@ -68,15 +68,20 @@ async function userLogin(req, res) {
     const user = await prisma.user.findUnique({
       where: { email },
     });
-
+    console.log(user);
     if (!user) {
       return res.status(400).json({ error: "Invalid email or password" });
     }
-
+    if(user.role ==="customer"){
+      return res.status(400).json({ error: "Invalid email or password" });
+    }
     // Compare password with stored hash
     const isPasswordValid = await bcrypt.compare(password, user.password_hash);
 
     if (!isPasswordValid) {
+      return res.status(400).json({ error: "Invalid email or password" });
+    }
+    if(user.role !=="customer"){
       return res.status(400).json({ error: "Invalid email or password" });
     }
     // Password is correct!
@@ -95,4 +100,52 @@ async function userLogin(req, res) {
     res.status(500).json({ error: "Server error" });
   }
 }
-module.exports = { userSignup, userLogin };
+async function adminLogin(req, res) {
+  console.log("in  admin login");
+  try {
+    const { email, password } = req.body;
+
+    // Find user
+    const user = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (!user) {
+      return res.status(400).json({ error: "Invalid email or password" });
+    }
+        if(user.role !=="admin"){
+      return res.status(400).json({ error: "Invalid email or password of admin" });
+    }
+    // Compare password with stored hash
+    const isPasswordValid = await bcrypt.compare(password, user.password_hash);
+
+    if (!isPasswordValid) {
+      return res.status(400).json({ error: "Invalid email or password" });
+    }
+
+    // Password is correct!
+    const token = createTokenForUser(user);
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: true, // use false for Postman/localhost
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    return res.json({
+      message: "Login successful",
+    });
+  } catch (error) {
+    res.status(500).json({ error: "Server error" });
+  }
+}
+async function userSignout(req,res) {
+  res.clearCookie("token", {
+    httpOnly: true,
+    secure: true,      // same as login
+    sameSite: "lax",   // same as login
+    path: "/",         // same as login
+});
+return res.status(200).json({ message: "Logged out successfully" });
+}
+module.exports = { userSignup, userLogin,adminLogin , userSignout };
