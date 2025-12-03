@@ -4,11 +4,10 @@ const { addToCart , getCart , removeCartItem  , clearCart,getUserCart , updateCa
 const router = express.Router();
 
 router.post("/add", addToCart);
-router.get("/:cartId", getCart);
-router.get("/user/:userId", getUserCart);  // NEW
+router.get("/cart", getCart);
 router.put("/item/:cartItemId", updateCartItemQuantity);  // NEW
 router.delete("/item/:cartItemId", removeCartItem);
 router.delete("/:cartId/clear", clearCart);
-router.get("/checkout/:cartId" , checkoutCart)
+router.post("/checkout/:cartId" , checkoutCart)
 
 module.exports =  router;
