@@ -5,9 +5,9 @@ const router = express.Router();
 
 router.post("/add", addToCart);
 router.get("/", getCart);
-router.put("/item/:cartItemId", updateCartItemQuantity);  // NEW
-router.delete("/item/:cartItemId", removeCartItem);
-router.delete("/:cartId/clear", clearCart);
-router.post("/checkout/:cartId" , checkoutCart)
+router.put("/updateitem", updateCartItemQuantity);  // NEW
+router.delete("/removeitem/", removeCartItem);
+router.delete("/clear", clearCart);
+router.post("/checkout/" , checkoutCart)
 
 module.exports =  router;
