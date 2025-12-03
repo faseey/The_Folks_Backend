@@ -2,12 +2,13 @@ const express = require("express");
 const router = express.Router();
 const upload = require("../middlewares/upload")
 const productController = require("../controllers/product");
+const {adminOnly} = require("../middlewares/authentication")
 
 //Admin specific routes
 //add prducts
-router.post("/add", upload.array("images", 5), productController.addProduct);
+router.post("/add", upload.array("images", 5), adminOnly ,productController.addProduct);
 // Fetch all products
-router.get("/", productController.getAllProducts);
+router.get("/", adminOnly,productController.getAllProducts);
 
 // Fetch by gender
 router.get("/gender/:gender", productController.getProductsByGender);
