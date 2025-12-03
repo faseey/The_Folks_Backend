@@ -70,19 +70,16 @@ async function userLogin(req, res) {
     });
     console.log(user);
     if (!user) {
-      return res.status(400).json({ error: "Invalid email or password" });
+      return res.status(400).json({ error: "Invalid email or password email" });
     }
-    if(user.role ==="customer"){
-      return res.status(400).json({ error: "Invalid email or password" });
+    if(user.role !=="customer"){
+      return res.status(400).json({ error: "Invalid email or password cus" });
     }
     // Compare password with stored hash
     const isPasswordValid = await bcrypt.compare(password, user.password_hash);
 
     if (!isPasswordValid) {
-      return res.status(400).json({ error: "Invalid email or password" });
-    }
-    if(user.role !=="customer"){
-      return res.status(400).json({ error: "Invalid email or password" });
+      return res.status(400).json({ error: "Invalid email or password pas" });
     }
     // Password is correct!
     const token = createTokenForUser(user);

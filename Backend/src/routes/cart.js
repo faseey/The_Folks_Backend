@@ -4,7 +4,7 @@ const { addToCart , getCart , removeCartItem  , clearCart,getUserCart , updateCa
 const router = express.Router();
 
 router.post("/add", addToCart);
-router.get("/cart", getCart);
+router.get("/", getCart);
 router.put("/item/:cartItemId", updateCartItemQuantity);  // NEW
 router.delete("/item/:cartItemId", removeCartItem);
 router.delete("/:cartId/clear", clearCart);
