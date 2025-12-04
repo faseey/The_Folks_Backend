@@ -347,7 +347,7 @@ async function updateCartItemQuantity(req, res) {
     // Find the cart item by cart_id and sku
     const cartItem = await prisma.cartItem.findFirst({
       where: { cart_id, sku },
-      include: { variant: true, product: true },
+      include: { variant: true, },
     });
 
     if (!cartItem) {
@@ -361,16 +361,20 @@ async function updateCartItemQuantity(req, res) {
       });
     }
 
-    // Update quantity
-    const updatedItem = await prisma.cartItem.update({
-      where: { cart_item_id: cartItem.cart_item_id },
-      data: {
-        quantity,
-        subtotal: quantity * parseFloat(cartItem.final_price),
-        updated_at: new Date(),
-      },
-      include: { product: true, variant: { include: { size: true } } },
-    });
+// Update quantity
+const updatedItem = await prisma.cartItem.update({
+  where: { cart_item_id: cartItem.cart_item_id },
+  data: {
+    quantity,
+    subtotal: quantity * parseFloat(cartItem.final_price),
+    updated_at: new Date(),
+  },
+  include: {
+    product: true,      // relation, OK
+    variant: true       // includes all scalar fields like size, color, stock automatically
+  },
+});
+
 
     return res.json({
       message: "Quantity updated",
@@ -385,7 +389,6 @@ async function updateCartItemQuantity(req, res) {
 async function checkoutCart(req, res) {
   try {
     const { cart_id } = req.body;
-    const userId = req.user?.user_id; // optional
 
     if (!cart_id) {
       return res.status(400).json({ message: "cart_id is required" });
