@@ -8,6 +8,10 @@ const PORT =3000;
 const app = express();
 const {checkForAuthenticationCookie} = require("./middlewares/authentication")
 
+app.use((req, res, next) => {
+  console.log(`Incoming request: ${req.method} ${req.url}`);
+  next();
+});
 
 //cors
 app.use(cors({
@@ -23,9 +27,15 @@ const orderRoutes = require("./routes/order");
 const paymentWebhookRouter = require("./routes/paymentWebhook");
 const { handleWebhook } = require("./controllers/paymentjs");
 const { initializeCronJobs } = require("./services/cronjobs"); 
+const { processExpiredReservations } = require("./services/reservationService");
+
+// Run every 5 minutes
+setInterval(async () => {
+  await processExpiredReservations();
+}, 5 * 60 * 1000);
 
 app.post(
-  "/api/payment/webhook",
+  "/webhook",
   express.raw({ type: "application/json" }),
   handleWebhook
 );

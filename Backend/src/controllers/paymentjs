@@ -1,5 +1,5 @@
 const stripe = require("../config/stripe")
-
+const prisma = require("../config/database");
 const { finalizeReservation, releaseReservation ,createReservationWithStock} = require("../services/reservationService");
 
 // async function paymentWebhook(req, res) {
@@ -90,9 +90,9 @@ async function createPaymentIntent(req, res) {
     if (!cartId) {
       return res.status(400).json({ error: "Cart ID is required" });
     }
-    if (!shippingAddress) {
-      return res.status(400).json({ error: "Shipping address is required" });
-    }
+    // if (!shippingAddress) {
+    //   return res.status(400).json({ error: "Shipping address is required" });
+    // }
 
     // Fetch cart items
     const cartItems = await prisma.cartItem.findMany({
@@ -135,12 +135,6 @@ async function createPaymentIntent(req, res) {
       return res.status(409).json({
         error: "Out of stock",
         message: err.message,
-        details: [
-          {
-            requested: 10,
-            available: 7,
-          },
-        ],
       });
     }
 
