@@ -3,29 +3,34 @@ const prisma = require("../config/database");
 //Concurrency: Multiple requests may result in duplicate cart items; consider Prisma transactions.
 async function addToCart(req, res) {
   try {
-    const { sku, quantity = 1, cart_id: cart_token } = req.body;
-    const user_id = req.user.user_id;
+    const { sku, quantity = 1, cart_id: cartToken } = req.body;
+    const user_id = req.user?.user_id || null;
 
     if (!sku) {
-      return res.status(400).json({ error: "sku is required" });
+      return res.status(400).json({ error: "SKU is required" });
     }
 
-    let cart;
+    let cart = null;
+
+    // --------------------------------------------
+    // 1) Determine and prepare the correct cart
+    // --------------------------------------------
 
     if (user_id) {
-      // Logged-in user
-      if (cart_token) {
-        // Merge guest cart with logged-in user
-        cart = await prisma.cart.findUnique({ where: { cart_id: cart_token } });
-        if (cart && cart.user_id !== user_id) {
+      // Logged-in user path
+      if (cartToken) {
+        // Try attaching guest cart to logged-in user
+        const guestCart = await prisma.cart.findUnique({ where: { cart_id: cartToken } });
+
+        if (guestCart && guestCart.user_id !== user_id) {
           cart = await prisma.cart.update({
-            where: { cart_id: cart_token },
-            data: { user_id }, // attach guest cart to current user
+            where: { cart_id: cartToken },
+            data: { user_id },
           });
         }
       }
 
-      // If no cart yet, find or create one for user
+      // If no cart resolved yet, find existing or create
       if (!cart) {
         cart = await prisma.cart.findFirst({ where: { user_id } });
       }
@@ -33,76 +38,97 @@ async function addToCart(req, res) {
       if (!cart) {
         cart = await prisma.cart.create({ data: { user_id } });
       }
+
     } else {
-      // Guest user
-      if (cart_token) {
-        cart = await prisma.cart.findUnique({ where: { cart_id: cart_token } });
+      // Guest user path
+      if (cartToken) {
+        cart = await prisma.cart.findUnique({ where: { cart_id: cartToken } });
       }
 
+      // No cart → create guest cart
       if (!cart) {
         cart = await prisma.cart.create({ data: { user_id: null } });
       }
     }
 
-    // 2️ Fetch product and variant
-    const variant = await prisma.productVariant.findUnique({
-      where: { sku }, // only SKU needed
-      include: { product: true },
-    });
-    if (!variant) return res.status(404).json({ error: "Variant not found" });
-    if (variant.stock < quantity)
-      return res.status(400).json({ error: "Not enough stock" });
+    // --------------------------------------------
+    // 2) Transaction for variant + cartItem handling
+    // --------------------------------------------
 
-    //  Calculate price
-    const price_at_time = variant.product.price;
-    const discount_at_time = variant.product.discount_percentage
-      ? (price_at_time * variant.product.discount_percentage) / 100
-      : 0;
-    const final_price = price_at_time - discount_at_time;
-    const subtotal = final_price * quantity;
-
-    // 4 Check if cart already has this variant
-    let cartItem = await prisma.cartItem.findFirst({
-      where: { cart_id: cart.cart_id, sku },
-    });
-
-    if (cartItem) {
-      // Update quantity & subtotal
-      cartItem = await prisma.cartItem.update({
-        where: { cart_item_id: cartItem.cart_item_id },
-        data: {
-          quantity: cartItem.quantity + quantity,
-          subtotal: (cartItem.quantity + quantity) * final_price,
-          updated_at: new Date(),
-        },
+    const cartItem = await prisma.$transaction(async (tx) => {
+      // Fetch variant
+      const variant = await tx.productVariant.findUnique({
+        where: { sku },
+        include: { product: true },
       });
-    } else {
+
+      if (!variant) {
+        throw new Error("Variant not found");
+      }
+
+      // Stock check
+      if (variant.stock < quantity) {
+        throw new Error("Not enough stock");
+      }
+
+      // Price calculations
+      const price = Number(variant.product.price);
+      const discount =
+        variant.product.discount_percentage
+          ? (price * variant.product.discount_percentage) / 100
+          : 0;
+      const final_price = price - discount;
+      const subtotal = final_price * quantity;
+
+      // Existing cart item?
+      const existing = await tx.cartItem.findFirst({
+        where: { cart_id: cart.cart_id, sku },
+      });
+
+      if (existing) {
+        const newQty = existing.quantity + quantity;
+        return tx.cartItem.update({
+          where: { cart_item_id: existing.cart_item_id },
+          data: {
+            quantity: newQty,
+            subtotal: newQty * final_price,
+            updated_at: new Date(),
+          },
+        });
+      }
+
       // Create new cart item
-      cartItem = await prisma.cartItem.create({
+      return tx.cartItem.create({
         data: {
           cart_id: cart.cart_id,
           product_id: variant.product_id,
           variant_id: variant.variant_id,
           quantity,
-          price_at_time,
-          discount_at_time,
+          price_at_time: price,
+          discount_at_time: discount,
           final_price,
           subtotal,
-          sku: variant.sku,
+          sku,
         },
       });
-    }
+    });
+
+    // --------------------------------------------
+    // Response
+    // --------------------------------------------
 
     return res.json({
       message: "Added to cart",
-      cart_item: cartItem,
       cart_id: cart.cart_id,
+      cart_item: cartItem,
     });
+
   } catch (err) {
-    console.error(err);
-    return res.status(500).json({ error: "Server error" });
+    console.error("Add to cart error:", err);
+    return res.status(500).json({ error: err.message || "Server error" });
   }
 }
+
 
 async function getCart(req, res) {
   try {
@@ -110,7 +136,7 @@ async function getCart(req, res) {
     const userId = req.user?.user_id; // Assuming you have user info in req.user
 
     // If no cart_token, return empty cart
-    if (!cart_token) {
+    if (!cart_token && !userId) {
       return res.json({
         cart_id: null,
         user_id: null,
@@ -118,10 +144,28 @@ async function getCart(req, res) {
         total: 0,
       });
     }
+let cart = null;
 
-    // Fetch the guest cart
-    let cart = await prisma.cart.findUnique({
-      where: { cart_id: cart_token },
+// CASE 1: Guest cart (cart_token exists)
+if (cart_token) {
+
+  cart = await prisma.cart.findUnique({
+    where: { cart_id: cart_token },
+    include: {
+      items: {
+        include: {
+          product: { include: { images: true } },
+          variant: true,
+        },
+      },
+    },
+  });
+
+} else {
+  // CASE 2: No cart_token → check if user already has a cart
+  if (userId) {
+    cart = await prisma.cart.findFirst({
+      where: { user_id: userId },
       include: {
         items: {
           include: {
@@ -131,7 +175,8 @@ async function getCart(req, res) {
         },
       },
     });
-
+  }
+}
     // If cart not found, return empty cart with the token
     if (!cart) {
       return res.json({

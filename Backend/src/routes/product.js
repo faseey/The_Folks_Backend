@@ -8,7 +8,7 @@ const {adminOnly} = require("../middlewares/authentication")
 //add prducts
 router.post("/add", upload.array("images", 5), adminOnly ,productController.addProduct);
 // Fetch all products
-router.get("/", adminOnly,productController.getAllProducts);
+router.get("/",productController.getAllProducts);
 
 // Fetch by gender
 router.get("/gender/:gender", productController.getProductsByGender);

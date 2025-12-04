@@ -28,6 +28,7 @@ model UserProfile {
   user_id     Int     @unique
   first_name  String
   last_name   String
+  email         String       
   address     String
   appartment  String?
   phone       String
