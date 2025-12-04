@@ -8,6 +8,7 @@ const PORT =3000;
 const app = express();
 const {checkForAuthenticationCookie} = require("./middlewares/authentication")
 
+
 //cors
 app.use(cors({
   origin: "http://localhost:5173",
@@ -19,7 +20,15 @@ const userRoutes = require("./routes/user");
 const productRoutes = require("./routes/product");
 const cartRoutes = require("./routes/cart");
 const orderRoutes = require("./routes/order");
+const paymentWebhookRouter = require("./routes/paymentWebhook");
+const { handleWebhook } = require("./controllers/paymentjs");
+const { initializeCronJobs } = require("./services/cronjobs"); 
 
+app.post(
+  "/api/payment/webhook",
+  express.raw({ type: "application/json" }),
+  handleWebhook
+);
 
 //MIDDLEWARES//
 app.use(express.json());
@@ -33,7 +42,10 @@ app.use("/api/user" , userRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/order", orderRoutes);
+app.use("/api/payment", paymentWebhookRouter);
 
+
+initializeCronJobs();
 //EXIT
 process.on('SIGINT', async () => {
   console.log('\n Shutting down gracefully...');
