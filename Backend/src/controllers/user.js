@@ -145,4 +145,116 @@ async function userSignout(req,res) {
 });
 return res.status(200).json({ message: "Logged out successfully" });
 }
-module.exports = { userSignup, userLogin,adminLogin , userSignout };
+async function userInfo(req, res) {
+  try {
+    const { email } = req.body; // or req.user.email if using auth middleware
+
+    if (!email) return res.status(400).json({ error: "Email is required" });
+
+    const user = await prisma.user.findUnique({
+      where: { email },
+      include: { 
+        userProfile: true
+      }
+    });
+
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    // pick only needed fields
+    const data = {
+      first_name: user.userProfile?.first_name || "",
+      last_name: user.userProfile?.last_name || "",
+      email: user.email,
+      phone: user.userProfile?.phone || ""
+    };
+
+    res.json({ user: data });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Server error" });
+  }
+}
+async function updateUserInfo(req, res) {
+  try {
+    const { email, first_name, last_name, phone } = req.body;
+
+    if (!email) return res.status(400).json({ error: "Email is required" });
+
+    // 1️⃣ Find the user
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    // 2️⃣ Upsert UserProfile
+    const updatedProfile = await prisma.userProfile.upsert({
+      where: { user_id: user.user_id },
+      update: {
+        first_name,
+        last_name,
+        phone
+      },
+      create: {
+        user_id: user.user_id,
+        first_name,
+        last_name,
+        phone,
+        email,
+        address: "",       // default empty
+        appartment: "",
+        city: "",
+        postal_code: ""
+      }
+    });
+
+    res.json({ user: updatedProfile });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Server error" });
+  }
+}
+
+async function getShippingAddresses(req, res) {
+  try {
+    const { user_id } = req.body; // or from auth middleware
+
+    if (!user_id) return res.status(400).json({ error: "User ID required" });
+
+    const addresses = await prisma.orderShipping.findMany({
+      where: { user_id }
+    });
+
+    res.json({ addresses });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Server error" });
+  }
+}
+async function updateShippingAddress(req, res) {
+  try {
+    const { shipping_id, first_name, last_name, phone, email, address_line1, address_line2, city, postal_code, country } = req.body;
+
+    if (!shipping_id) return res.status(400).json({ error: "Shipping ID required" });
+
+    const updatedShipping = await prisma.orderShipping.update({
+      where: { shipping_id },
+      data: {
+        first_name,
+        last_name,
+        phone,
+        email,
+        address_line1,
+        address_line2,
+        city,
+        postal_code,
+        country
+      }
+    });
+
+    res.json({ shipping: updatedShipping });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Server error" });
+  }
+}
+
+
+module.exports = { userSignup, userLogin,adminLogin , userSignout, userInfo , updateUserInfo,getShippingAddresses, updateShippingAddress };

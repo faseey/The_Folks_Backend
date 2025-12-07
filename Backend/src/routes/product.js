@@ -17,6 +17,6 @@ router.get("/gender/:gender", productController.getProductsByGender);
 router.get("/category/:name/:gender", productController.getProductsByCategory);
 
 // Fetch single product
-router.get("/:id", productController.getProductById);
+router.get("/:sku", productController.getProductById);
 
 module.exports = router;

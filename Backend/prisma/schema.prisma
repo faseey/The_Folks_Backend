@@ -21,6 +21,7 @@ model User {
   carts         Cart[]
   orders        Order[]
   stockreservations StockReservation[]
+  shippingdetails OrderShipping[]
   userProfile   UserProfile?
 }
 
@@ -173,6 +174,9 @@ model OrderShipping {
   shipping_id Int   @id @default(autoincrement())
   order_id    Int   @unique
   order       Order @relation(fields: [order_id], references: [order_id])
+
+  user_id       Int?   // optional, in case order is guest checkout
+  user          User?  @relation(fields: [user_id], references: [user_id])
 
   first_name    String
   last_name     String

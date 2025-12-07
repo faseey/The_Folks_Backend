@@ -12,10 +12,10 @@ app.use((req, res, next) => {
   console.log(`Incoming request: ${req.method} ${req.url}`);
   next();
 });
-
+//"http://localhost:5173",
 //cors
 app.use(cors({
-  origin: "http://localhost:5173",
+  origin: "*",
   credentials: true,
 }));
 
@@ -35,7 +35,7 @@ setInterval(async () => {
 }, 5 * 60 * 1000);
 
 app.post(
-  "/webhook",
+  "api/payment/webhook",
   express.raw({ type: "application/json" }),
   handleWebhook
 );

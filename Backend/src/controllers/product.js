@@ -115,9 +115,9 @@ async function getAllProducts(req, res) {
 // Get single Product
 async function getProductById(req, res) {
   try {
-    const { id } = req.params;
+    const { sku } = req.params;
     const product = await prisma.product.findUnique({
-      where: { product_id: parseInt(id) },
+      where: { sku: sku },
       include: { images: true, category: true, productVariants: true },
     });
     if (!product) return res.status(404).json({ error: "Product not found" });
