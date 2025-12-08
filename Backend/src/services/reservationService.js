@@ -58,12 +58,17 @@ async function createReservationWithStock(userId, cartId, cartItems, shippingAdd
 
       // Step 4: Create ReservationItems & decrement stock + increment reservedStock
       for (const item of cartItems) {
-        // Create reservation item
+        // Create reservation item WITH PRICING DATA
         await tx.stockReservationItem.create({
           data: {
             reservationId: reservation.id,
             variant_id: item.variant_id,
             qty: item.quantity,
+            // CAPTURE PRICING AT RESERVATION TIME
+            price_at_time: item.price_at_time,
+            discount_at_time: item.discount_at_time,
+            final_price: item.final_price,
+            subtotal: item.subtotal,
           },
         });
 
@@ -152,13 +157,14 @@ async function createReservationWithStock(userId, cartId, cartItems, shippingAdd
 /**
  * Finalize reservation on payment success
  * Creates Order + OrderItems, decrements reservedStock, clears cart
- */
+ * */
 async function finalizeReservation(paymentIntentId) {
   try {
     console.log(`[FINALIZE] Processing successful payment for intent ${paymentIntentId}`);
 
-    const result = await prisma.$transaction(async (tx) => {
-      // Step 1: Find reservation with items
+    const result = await prisma.$transaction(
+      async (tx) => {
+      // Step 1: Find reservation with items and user
       const reservation = await tx.stockReservation.findUnique({
         where: { paymentIntentId },
         include: {
@@ -179,35 +185,35 @@ async function finalizeReservation(paymentIntentId) {
         );
       }
 
-      // Step 2: Fetch cart for this user (latest cart)
-      const cart = await tx.cart.findFirst({
-        where: { user_id: reservation.user_id },
-        orderBy: { created_at: "desc" },
-      });
+      // Step 2: Use reserved items with pricing data
+      const reservedItems = reservation.items;
 
-      if (!cart) {
-        throw new Error(`Cart not found for user ${reservation.user_id}`);
-      }
-
-      // Step 3: Calculate totals
-      const cartItems = await tx.cartItem.findMany({
-        where: { cart_id: cart.cart_id },
-      });
-
-      const subtotal = cartItems.reduce(
-        (sum, item) => sum + Number(item.price_at_time) * item.quantity,
+      // Calculate totals using stored pricing (captured at reservation time)
+      const subtotal = reservedItems.reduce(
+        (sum, item) => sum + Number(item.price_at_time) * item.qty,
         0
       );
-      const discountTotal = cartItems.reduce(
-        (sum, item) => sum + Number(item.discount_at_time) * item.quantity,
+
+      const discountTotal = reservedItems.reduce(
+        (sum, item) => sum + Number(item.discount_at_time) * item.qty,
         0
       );
+
       const total = subtotal - discountTotal;
 
-      // Step 4: Create Order
+      // Validate totals aren't NaN
+      if (isNaN(subtotal) || isNaN(discountTotal) || isNaN(total)) {
+        throw new Error(
+          `Invalid price calculation. Subtotal: ${subtotal}, Discount: ${discountTotal}, Total: ${total}`
+        );
+      }
+
+      console.log("[FINALIZE] Calculated totals:", { subtotal, discountTotal, total });
+      console.log("RESERVED ITEM RAW VALUES", reservedItems);
+
+      // Step 3: Create Order with order items
       const order = await tx.order.create({
         data: {
-          cart_id: cart.cart_id,
           user_id: reservation.user_id,
           status: "pending",
           subtotal,
@@ -217,8 +223,8 @@ async function finalizeReservation(paymentIntentId) {
           payment_method: "stripe",
           shipping: {
             create: {
-              first_name: "Order",
-              last_name: "Shipping",
+              first_name: reservation.user?.username || "Order",
+              last_name: "Fulfillment",
               phone: "N/A",
               email: reservation.user?.email || "N/A",
               address_line1: "N/A",
@@ -229,15 +235,15 @@ async function finalizeReservation(paymentIntentId) {
           },
           items: {
             createMany: {
-              data: cartItems.map((item) => ({
-                product_id: item.product_id,
+              data: reservedItems.map((item) => ({
+                product_id: item.variant?.product_id,
                 variant_id: item.variant_id,
-                sku: item.sku,
-                quantity: item.quantity,
-                price_at_time: item.price_at_time,
-                discount_at_time: item.discount_at_time,
-                final_price: item.final_price,
-                subtotal: item.subtotal,
+                sku: item.variant?.sku,
+                quantity: item.qty,
+                price_at_time: Number(item.price_at_time),
+                discount_at_time: Number(item.discount_at_time),
+                final_price: Number(item.final_price),
+                subtotal: Number(item.subtotal),
               })),
             },
           },
@@ -247,8 +253,8 @@ async function finalizeReservation(paymentIntentId) {
 
       console.log(`[ORDER] Created order ${order.order_id} from reservation ${reservation.id}`);
 
-      // Step 5: Decrement reservedStock ONLY
-      for (const resItem of reservation.items) {
+      // Step 4: Decrement reservedStock only (stock already decremented during reservation)
+      for (const resItem of reservedItems) {
         await tx.productVariant.update({
           where: { variant_id: resItem.variant_id },
           data: {
@@ -260,17 +266,13 @@ async function finalizeReservation(paymentIntentId) {
         );
       }
 
-      // Step 6: Clear cart
-      await tx.cartItem.deleteMany({
-        where: { cart_id: cart.cart_id },
-      });
-      console.log(`[CART] Cleared cart ${cart.cart_id}`);
-
-      // Step 7: Mark reservation COMPLETED
+      // Step 5: Mark reservation as COMPLETED
       await tx.stockReservation.update({
         where: { id: reservation.id },
         data: { status: "COMPLETED" },
       });
+
+      console.log(`[FINALIZE SUCCESS] Order ${order.order_id} created, reservation ${reservation.id} completed`);
 
       return {
         orderId: order.order_id,
@@ -278,9 +280,12 @@ async function finalizeReservation(paymentIntentId) {
         status: "COMPLETED",
         amount: total,
       };
-    });
+      },
+      {
+        timeout: 15000, // 15 second timeout instead of default 5s
+      }
+    );
 
-    console.log(`[FINALIZE SUCCESS] Order created, reservation completed`);
     return result;
   } catch (err) {
     console.error(`[FINALIZE ERROR] ${err.message}`);

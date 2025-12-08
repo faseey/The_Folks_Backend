@@ -153,7 +153,7 @@ model CartItem {
 
 model Order {
   order_id       Int      @id @default(autoincrement())
-  cart_id        Int
+  cart_id        Int?
   user_id        Int?
   status         String   @default("pending")
   subtotal       Decimal  @db.Decimal(10, 2)
@@ -214,7 +214,7 @@ model StockReservation {
   user_id            Int
   status            ReservationStatus     @default(HELD)
   expiresAt         DateTime
-  paymentIntentId   String?
+  paymentIntentId   String?                @unique
 
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
@@ -225,11 +225,23 @@ model StockReservation {
   @@index([status, expiresAt])
 }
 model StockReservationItem {
-  id            Int             @id @default(autoincrement())
-  reservationId Int
-  variant_id     Int
-  qty           Int
-
-  reservation   StockReservation @relation(fields: [reservationId], references: [id])
-  variant       ProductVariant   @relation(fields: [variant_id], references: [variant_id])
+  id                  Int      @id @default(autoincrement())
+  reservationId       Int
+  reservation         StockReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  
+  variant_id          Int
+  variant             ProductVariant @relation(fields: [variant_id], references: [variant_id])
+  
+  qty                 Int
+  
+  // NEW FIELDS - Store pricing at reservation time
+  price_at_time       Decimal  @default(0) @db.Decimal(19, 4)
+  discount_at_time    Decimal  @default(0) @db.Decimal(19, 4)
+  final_price         Decimal  @default(0) @db.Decimal(19, 4)
+  subtotal            Decimal  @default(0) @db.Decimal(19, 4)
+  
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  
+  @@index([reservationId])
 }

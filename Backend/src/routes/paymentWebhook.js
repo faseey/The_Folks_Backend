@@ -1,5 +1,5 @@
 const express = require("express");
-const {createPaymentIntent} = require("../controllers/paymentjs");
+const {createPaymentIntent} = require("../controllers/payment.js");
 
 const router = express.Router();
 

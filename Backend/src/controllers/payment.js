@@ -79,24 +79,25 @@ async function handleWebhook(req, res) {
 
 
 async function createPaymentIntent(req, res) {
+  console.log("in payment intent")
   try {
-    const { cartId, shippingAddress } = req.body;
+    const { cart_id, shippingAddress } = req.body;
     const userId = req.user?.user_id;
 
     // Validate inputs
     if (!userId) {
       return res.status(401).json({ error: "Unauthorized" });
     }
-    if (!cartId) {
+    if (!cart_id) {
       return res.status(400).json({ error: "Cart ID is required" });
     }
-    // if (!shippingAddress) {
-    //   return res.status(400).json({ error: "Shipping address is required" });
-    // }
+    if (!shippingAddress) {
+      return res.status(400).json({ error: "Shipping address is required" });
+    }
 
     // Fetch cart items
     const cartItems = await prisma.cartItem.findMany({
-      where: { cart_id: cartId },
+      where: { cart_id: cart_id},
     });
 
     if (!cartItems || cartItems.length === 0) {
@@ -105,16 +106,17 @@ async function createPaymentIntent(req, res) {
 
     // Verify cart ownership
     const cart = await prisma.cart.findUnique({
-      where: { cart_id: cartId },
+      where: { cart_id: cart_id },
     });
+    console.log(cart.user_id , userId);
     if (cart.user_id !== userId) {
-      return res.status(403).json({ error: "You cannot checkout this cart" });
+      return res.status(403).json({ error: "You cannot checkout this cart , cart id doesnt belong to this user" });
     }
 
     // Call service to create reservation & payment intent
     const result = await createReservationWithStock(
       userId,
-      cartId,
+      cart_id,
       cartItems,
       shippingAddress
     );
