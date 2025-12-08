@@ -9,20 +9,20 @@ datasource db {
 }
 
 model User {
-  user_id       Int          @id @default(autoincrement())
-  email         String       @unique
-  username      String?      @unique
-  password_hash String
-  role          String       @default("customer")
-  is_active     Boolean      @default(true)
-  last_login    DateTime?
-  created_at    DateTime     @default(now())
-  updated_at    DateTime     @updatedAt
-  carts         Cart[]
-  orders        Order[]
+  user_id           Int                @id @default(autoincrement())
+  email             String             @unique
+  username          String?            @unique
+  password_hash     String
+  role              String             @default("customer")
+  is_active         Boolean            @default(true)
+  last_login        DateTime?
+  created_at        DateTime           @default(now())
+  updated_at        DateTime           @updatedAt
+  carts             Cart[]
+  orders            Order[]
   stockreservations StockReservation[]
-  shippingdetails OrderShipping[]
-  userProfile   UserProfile?
+  shippingdetails   OrderShipping[]
+  userProfile       UserProfile?
 }
 
 model UserProfile {
@@ -30,7 +30,7 @@ model UserProfile {
   user_id     Int     @unique
   first_name  String
   last_name   String
-  email         String       
+  email       String
   address     String
   appartment  String?
   phone       String
@@ -80,18 +80,18 @@ model ProductImage {
 }
 
 model ProductVariant {
-  variant_id Int     @id @default(autoincrement())
-  sku        String  @unique
-  product_id Int
-  size_id    Int // FK to Size table
-  size       String
-  color      String?
-  stock      Int     @default(0) @db.SmallInt
-  reservedStock  Int     @default(0)
-  product    Product @relation(fields: [product_id], references: [product_id], onDelete: Cascade)
+  variant_id    Int     @id @default(autoincrement())
+  sku           String  @unique
+  product_id    Int
+  size_id       Int // FK to Size table
+  size          String
+  color         String?
+  stock         Int     @default(0) @db.SmallInt
+  reservedStock Int     @default(0)
+  product       Product @relation(fields: [product_id], references: [product_id], onDelete: Cascade)
 
-  cartItems     CartItem[] @relation(name: "VariantToCartItems") 
-  size_relation Size       @relation(fields: [size_id], references: [size_id], onDelete: Restrict)
+  cartItems     CartItem[]             @relation(name: "VariantToCartItems")
+  size_relation Size                   @relation(fields: [size_id], references: [size_id], onDelete: Restrict)
   stockresitems StockReservationItem[]
 
   // size_relation Size  @relation(fields: [size_id], references: [size_id], onDelete: Restrict)
@@ -175,8 +175,8 @@ model OrderShipping {
   order_id    Int   @unique
   order       Order @relation(fields: [order_id], references: [order_id])
 
-  user_id       Int?   // optional, in case order is guest checkout
-  user          User?  @relation(fields: [user_id], references: [user_id])
+  user_id Int? // optional, in case order is guest checkout
+  user    User? @relation(fields: [user_id], references: [user_id])
 
   first_name    String
   last_name     String
@@ -202,46 +202,49 @@ model OrderItem {
   final_price      Decimal @db.Decimal(10, 2)
   subtotal         Decimal @db.Decimal(10, 2)
 }
+
 enum ReservationStatus {
-  HELD        // waiting for payment
-  COMPLETED   // payment succeeded → order created
-  CANCELLED   // user switched to COD
-  FAILED      // card declined / payment failed
-  EXPIRED     // timed out (5–10 min)
+  HELD // waiting for payment
+  COMPLETED // payment succeeded → order created
+  CANCELLED // user switched to COD
+  FAILED // card declined / payment failed
+  EXPIRED // timed out (5–10 min)
 }
+
 model StockReservation {
-  id                Int                   @id @default(autoincrement())
-  user_id            Int
-  status            ReservationStatus     @default(HELD)
-  expiresAt         DateTime
-  paymentIntentId   String?                @unique
+  id              Int               @id @default(autoincrement())
+  user_id         Int
+  status          ReservationStatus @default(HELD)
+  expiresAt       DateTime
+  paymentIntentId String?           @unique
 
-  createdAt         DateTime              @default(now())
-  updatedAt         DateTime              @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  user              User                  @relation(fields: [user_id], references: [user_id])
-  items             StockReservationItem[]
+  user  User                   @relation(fields: [user_id], references: [user_id])
+  items StockReservationItem[]
 
   @@index([status, expiresAt])
 }
+
 model StockReservationItem {
-  id                  Int      @id @default(autoincrement())
-  reservationId       Int
-  reservation         StockReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
-  
-  variant_id          Int
-  variant             ProductVariant @relation(fields: [variant_id], references: [variant_id])
-  
-  qty                 Int
-  
+  id            Int              @id @default(autoincrement())
+  reservationId Int
+  reservation   StockReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+
+  variant_id Int
+  variant    ProductVariant @relation(fields: [variant_id], references: [variant_id])
+
+  qty Int
+
   // NEW FIELDS - Store pricing at reservation time
-  price_at_time       Decimal  @default(0) @db.Decimal(19, 4)
-  discount_at_time    Decimal  @default(0) @db.Decimal(19, 4)
-  final_price         Decimal  @default(0) @db.Decimal(19, 4)
-  subtotal            Decimal  @default(0) @db.Decimal(19, 4)
-  
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-  
+  price_at_time    Decimal @default(0) @db.Decimal(19, 4)
+  discount_at_time Decimal @default(0) @db.Decimal(19, 4)
+  final_price      Decimal @default(0) @db.Decimal(19, 4)
+  subtotal         Decimal @default(0) @db.Decimal(19, 4)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([reservationId])
 }

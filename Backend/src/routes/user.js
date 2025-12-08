@@ -14,7 +14,5 @@ router.post('/signin', userLogin);
 router.post('/signout', userSignout);
 router.get("/me",userInfo);
 router.post("/me/",updateUserInfo);
-router.get("/shipping", getShippingAddresses);
-router.post("/shipping", updateShippingAddress);
 
 module.exports = router;

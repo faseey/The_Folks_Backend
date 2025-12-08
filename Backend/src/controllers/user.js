@@ -3,12 +3,10 @@ const bcrypt = require("bcryptjs");
 const { createTokenForUser } = require("../services/authentication.js");
 
 async function userSignup(req, res) {
-  console.log("START - in signup function");
   try {
     const { email, username, password } = req.body;
-    console.log("📨 req.body:", req.body);
 
-    // Validation
+    // Validations
     if (!email || !password) {
       return res.status(400).json({ error: "Email and password are required" });
     }
@@ -60,7 +58,6 @@ async function userSignup(req, res) {
   }
 }
 async function userLogin(req, res) {
-  console.log("in login");
   try {
     const { email, password } = req.body;
 
@@ -68,7 +65,7 @@ async function userLogin(req, res) {
     const user = await prisma.user.findUnique({
       where: { email },
     });
-    console.log(user);
+
     if (!user) {
       return res.status(400).json({ error: "Invalid email or password email" });
     }
@@ -155,7 +152,6 @@ return res.status(200).json({ message: "Logged out successfully" });
 async function userInfo(req, res) {
   try {
     const  email = req.user.email; 
-    console.log("email");
     if (!email) return res.status(400).json({ error: "Email is required" });
 
     const user = await prisma.user.findUnique({
@@ -187,7 +183,7 @@ async function updateUserInfo(req, res) {
 
     if (!email) return res.status(400).json({ error: "Email is required" });
 
-    // 1️⃣ Find the user
+    // Find the user
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) return res.status(404).json({ error: "User not found" });
 
@@ -219,49 +215,6 @@ async function updateUserInfo(req, res) {
   }
 }
 
-async function getShippingAddresses(req, res) {
-  try {
-    const { user_id } = req.body; // or from auth middleware
-
-    if (!user_id) return res.status(400).json({ error: "User ID required" });
-
-    const addresses = await prisma.orderShipping.findMany({
-      where: { user_id }
-    });
-
-    res.json({ addresses });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Server error" });
-  }
-}
-async function updateShippingAddress(req, res) {
-  try {
-    const { shipping_id, first_name, last_name, phone, email, address_line1, address_line2, city, postal_code, country } = req.body;
-
-    if (!shipping_id) return res.status(400).json({ error: "Shipping ID required" });
-
-    const updatedShipping = await prisma.orderShipping.update({
-      where: { shipping_id },
-      data: {
-        first_name,
-        last_name,
-        phone,
-        email,
-        address_line1,
-        address_line2,
-        city,
-        postal_code,
-        country
-      }
-    });
-
-    res.json({ shipping: updatedShipping });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Server error" });
-  }
-}
 
 
-module.exports = { userSignup, userLogin,adminLogin , userSignout, userInfo , updateUserInfo,getShippingAddresses, updateShippingAddress };
+module.exports = { userSignup, userLogin,adminLogin , userSignout, userInfo , updateUserInfo };
