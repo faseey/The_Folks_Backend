@@ -92,6 +92,13 @@ async function userLogin(req, res) {
 
     return res.json({
       message: "Login successful",
+      token: token,
+      user: {
+        user_id: user.user_id,
+        email: user.email,
+        username: user.username,
+        role: user.role,
+      }
     });
   } catch (error) {
     res.status(500).json({ error: "Server error" });
@@ -147,8 +154,8 @@ return res.status(200).json({ message: "Logged out successfully" });
 }
 async function userInfo(req, res) {
   try {
-    const { email } = req.body; // or req.user.email if using auth middleware
-
+    const  email = req.user.email; 
+    console.log("email");
     if (!email) return res.status(400).json({ error: "Email is required" });
 
     const user = await prisma.user.findUnique({

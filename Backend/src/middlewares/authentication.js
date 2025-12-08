@@ -1,27 +1,38 @@
 const { validateToken } = require("../services/authentication");
 
-function checkForAuthenticationCookie(cookieName){
-    return async(req,res,next) =>{
-        const tokenCookieValue = req.cookies[cookieName]
-        if(!tokenCookieValue){
-            console.log("not authenitcc/////////////////////////////////////////");
+function checkForAuthenticationCookie(tokenName) {
+  return async (req, res, next) => {
+    try {
+      let token = null;
 
-           return next();
-        }
-        try{
-        const userPayLoad = await validateToken(tokenCookieValue)
-         console.log("authenitcc/////////////////////////////////////////");
+      // ✅ Check for token in Authorization header (for mobile)
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith('Bearer ')) {
+        token = authHeader.substring(7); // Remove "Bearer " prefix
+      }
 
+      // ✅ Check for token in cookies (for web/browser)
+      if (!token) {
+        token = req.cookies[tokenName];
+      }
 
+      // No token found
+      if (!token) {
+        console.log("❌ No authentication token found");
+        return next(); // Continue without auth
+      }
+      console.log("i am here")
+      // Validate token
+      const userPayload = await validateToken(token);
+      req.user = userPayload;
+      console.log("✅ User authenticated:", req.user);
 
-
-        req.user = userPayLoad
-        console.log(req.user);
-        }catch(err){
-
-        }
-        next();
+    } catch (err) {
+      console.error("Token validation error:", err);
     }
+
+    next();
+  };
 }
 function adminOnly(req, res, next) {
     if (!req.user || req.user.role !== 'admin') {

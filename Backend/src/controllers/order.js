@@ -27,6 +27,14 @@ async function createOrder(req, res) {
     if (!cartItems || cartItems.length === 0) {
       return res.status(400).json({ message: "Cart is empty" });
     }
+    const cart = await prisma.cart.findUnique({
+  where: { cart_id },
+});
+
+if (!cart) {
+  return res.status(404).json({ message: "Cart not found" });
+}
+
      if (cart.user_id !== user_id) { 
      return res.status(403).json({ message: "You cannot order this cart" }); 
      }
@@ -180,6 +188,7 @@ async function getAllOrders(req, res) {
 
 // Get specific order with all details (items + shipping)
 async function getOrderById(req, res) {
+  console.log("this is being called")
   try {
     const { order_id } = req.params;
     const userId = req.user?.user_id; // logged-in user
@@ -236,6 +245,7 @@ async function getOrderById(req, res) {
 }
 // Get orders for the logged-in user
 async function getUserOrders(req, res) {
+  console.log("hi there");
   try {
     const userId = req.user?.user_id;
     const { page = 1, limit = 10 } = req.query;

@@ -15,7 +15,7 @@ app.use((req, res, next) => {
 //"http://localhost:5173",
 //cors
 app.use(cors({
-  origin: "*",
+  origin: "http://localhost:5173",
   credentials: true,
 }));
 

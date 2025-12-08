@@ -134,6 +134,7 @@ async function getCart(req, res) {
   try {
     const { cart_id: cart_token } = req.body;
     const userId = req.user?.user_id; // Assuming you have user info in req.user
+    console.log("user", userId);
 
     // If no cart_token, return empty cart
     if (!cart_token && !userId) {
@@ -471,6 +472,7 @@ async function checkoutCart(req, res) {
         where: { user_id: cart.user_id },
       });
     }
+    console.log("user id" , cart.user_id  ,cart.cart_id);
 
     return res.json({
       cart_id: cart.cart_id,
