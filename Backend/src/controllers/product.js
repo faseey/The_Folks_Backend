@@ -4,15 +4,6 @@ const multer = require("multer");
 const path = require("path");
 
 
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, path.resolve(`./public/uploads`));
-  },
-  filename: function (req, file, cb) {
-    const fileName = `${Date.now()}-${file.originalname}`;
-    cb(null, fileName);
-  },
-});
 
 async function addProduct(req, res) {
   try {
@@ -56,7 +47,6 @@ async function addProduct(req, res) {
     }
 
     const uploadedImages = [];
-        console.log("in step 2");
     // Upload each file to Cloudinary
     for (const file of req.files) {
       const uploadResult = await new Promise((resolve, reject) => {

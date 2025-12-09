@@ -53,7 +53,7 @@ async function userSignup(req, res) {
       user: userWithoutPassword,
     });
   } catch (error) {
-    console.error(error);
+    console.error(error,"Error in userSignup");
     res.status(500).json({ error: "Server error" });
   }
 }
@@ -98,6 +98,7 @@ async function userLogin(req, res) {
       }
     });
   } catch (error) {
+    onsole.error(error,"Error in userLogin");
     res.status(500).json({ error: "Server error" });
   }
 }
@@ -137,16 +138,20 @@ async function adminLogin(req, res) {
       message: "Login successful",
     });
   } catch (error) {
+    onsole.error(error,"Error in Admin Login");
     res.status(500).json({ error: "Server error" });
   }
 }
 async function userSignout(req,res) {
+  try{
   res.clearCookie("token", {
     httpOnly: true,
     secure: true,      // same as login
     sameSite: "lax",   // same as login
     path: "/",         // same as login
-});
+});}catch(error){
+  console.log(errpr,"Error in signout")
+}
 return res.status(200).json({ message: "Logged out successfully" });
 }
 async function userInfo(req, res) {
