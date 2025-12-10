@@ -13,7 +13,6 @@ function createTokenForUser(user){
 
     }
     const token = jwt.sign(payload, secret);
-    console.log(token , "this is token");
     return token;
 }
 

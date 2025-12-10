@@ -2,9 +2,12 @@ const prisma = require("../config/database");
 //extra
 //Concurrency: Multiple requests may result in duplicate cart items; consider Prisma transactions.
 async function addToCart(req, res) {
+   console.log(req.body);
   try {
-    const { sku, quantity = 1, cart_id: cartToken } = req.body;
+    const { sku, quantity = 1, cart_id: cart_id } = req.body;
     const user_id = req.user?.user_id || null;
+    console.log(cart_id ,"in add cart");
+    console.log(req);
 
     if (!sku) {
       return res.status(400).json({ error: "SKU is required" });
@@ -18,13 +21,13 @@ async function addToCart(req, res) {
 
     if (user_id) {
       // Logged-in user path
-      if (cartToken) {
+      if (cart_id) {
         // Try attaching guest cart to logged-in user
-        const guestCart = await prisma.cart.findUnique({ where: { cart_id: cartToken } });
+        const guestCart = await prisma.cart.findUnique({ where: { cart_id: cart_id } });
 
         if (guestCart && guestCart.user_id !== user_id) {
           cart = await prisma.cart.update({
-            where: { cart_id: cartToken },
+            where: { cart_id: cart_id },
             data: { user_id },
           });
         }
@@ -41,8 +44,8 @@ async function addToCart(req, res) {
 
     } else {
       // Guest user path
-      if (cartToken) {
-        cart = await prisma.cart.findUnique({ where: { cart_id: cartToken } });
+      if (cart_id) {
+        cart = await prisma.cart.findUnique({ where: { cart_id: cart_id } });
       }
 
       // No cart → create guest cart
@@ -50,85 +53,71 @@ async function addToCart(req, res) {
         cart = await prisma.cart.create({ data: { user_id: null } });
       }
     }
+  // 2. Fetch variant & product
+    const variant = await prisma.productVariant.findUnique({
+      where: { sku },
+      include: { product: true },
+    });
 
-    // --------------------------------------------
-    // 2) Transaction for variant + cartItem handling
-    // --------------------------------------------
+    if (!variant) {
+      return res.status(404).json({ message: "Variant not found" });
+    }
 
-    const cartItem = await prisma.$transaction(async (tx) => {
-      // Fetch variant
-      const variant = await tx.productVariant.findUnique({
-        where: { sku },
-        include: { product: true },
-      });
+    // 3. Stock check
+    if (variant.stock < quantity) {
+      return res.status(400).json({ message: "Not enough stock" });
+    }
 
-      if (!variant) {
-        throw new Error("Variant not found");
-      }
+    // 4. Price calculations
+    const price = Number(variant.product.price);
+    const discount = variant.product.discount_percentage
+      ? (price * variant.product.discount_percentage) / 100
+      : 0;
 
-      // Stock check
-      if (variant.stock < quantity) {
-        throw new Error("Not enough stock");
-      }
+    const final_price = price - discount;
 
-      // Price calculations
-      const price = Number(variant.product.price);
-      const discount =
-        variant.product.discount_percentage
-          ? (price * variant.product.discount_percentage) / 100
-          : 0;
-      const final_price = price - discount;
-      const subtotal = final_price * quantity;
+    // 5. Existing cart item?
+    const existing = await prisma.cartItem.findFirst({
+      where: { cart_id: cart.cart_id, sku },
+    });
 
-      // Existing cart item?
-      const existing = await tx.cartItem.findFirst({
-        where: { cart_id: cart.cart_id, sku },
-      });
+    if (existing) {
+      const newQty = existing.quantity + quantity;
 
-      if (existing) {
-        const newQty = existing.quantity + quantity;
-        return tx.cartItem.update({
-          where: { cart_item_id: existing.cart_item_id },
-          data: {
-            quantity: newQty,
-            subtotal: newQty * final_price,
-            updated_at: new Date(),
-          },
-        });
-      }
-
-      // Create new cart item
-      return tx.cartItem.create({
+      const updated = await prisma.cartItem.update({
+        where: { cart_item_id: existing.cart_item_id },
         data: {
-          cart_id: cart.cart_id,
-          product_id: variant.product_id,
-          variant_id: variant.variant_id,
-          quantity,
-          price_at_time: price,
-          discount_at_time: discount,
-          final_price,
-          subtotal,
-          sku,
+          quantity: newQty,
+          subtotal: newQty * final_price,
+          updated_at: new Date(),
         },
       });
+
+      return res.json(updated);
+    }
+
+    // 6. Create new cart item
+    const item = await prisma.cartItem.create({
+      data: {
+        cart_id: cart.cart_id,
+        product_id: variant.product_id,
+        variant_id: variant.variant_id,
+        quantity,
+        price_at_time: price,
+        discount_at_time: discount,
+        final_price,
+        subtotal: final_price * quantity,
+        sku,
+      },
     });
 
-    // --------------------------------------------
-    // Response
-    // --------------------------------------------
-
-    return res.json({
-      message: "Added to cart",
-      cart_id: cart.cart_id,
-      cart_item: cartItem,
-    });
+    return res.json(item);
 
   } catch (err) {
-    console.error("Add to cart error:", err);
-    return res.status(500).json({ error: err.message || "Server error" });
+    console.error(err);
+    return res.status(500).json({ message: "Server error", error: err.message });
   }
 }
-
 
 async function getCart(req, res) {
   console.log("in get cart")
@@ -165,9 +154,7 @@ if (cart_id) {
       },
     },
   });
-
-} else {
-  // CASE 2: No cart_token → check if user already has a cart
+}
   if (userId) {
     cart = await prisma.cart.findFirst({
       where: { user_id: userId },
@@ -180,7 +167,22 @@ if (cart_id) {
         },
       },
     });
-  }
+  } else {
+  // CASE 2: No cart_token → check if user already has a cart
+if (cart_id) {
+
+  cart = await prisma.cart.findUnique({
+    where: { cart_id: cart_id },
+    include: {
+      items: {
+        include: {
+          product: { include: { images: true } },
+          variant: true,
+        },
+      },
+    },
+  });
+}
 }
     // If cart not found, return empty cart with the token
     if (!cart) {
