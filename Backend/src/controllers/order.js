@@ -245,9 +245,10 @@ async function getOrderById(req, res) {
 }
 // Get orders for the logged-in user
 async function getUserOrders(req, res) {
-  console.log("hi there");
+  console.log("hi there in get orders");
   try {
     const userId = req.user?.user_id;
+    console.log(userId);
     const { page = 1, limit = 10 } = req.query;
 
     if (!userId) {
