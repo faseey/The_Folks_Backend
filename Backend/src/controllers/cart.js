@@ -131,13 +131,17 @@ async function addToCart(req, res) {
 
 
 async function getCart(req, res) {
+  console.log("in get cart")
+  console.log(req.body);
   try {
-    const { cart_id: cart_token } = req.body;
-    const userId = req.user?.user_id; // Assuming you have user info in req.user
+    const { cart_id } = req.body;
+    console.log(cart_id , "cart");
+    const userId = req.user?.user_id;
+   // Assuming you have user info in req.user
     console.log("user", userId);
 
     // If no cart_token, return empty cart
-    if (!cart_token && !userId) {
+    if (!cart_id && !userId) {
       return res.json({
         cart_id: null,
         user_id: null,
@@ -148,10 +152,10 @@ async function getCart(req, res) {
 let cart = null;
 
 // CASE 1: Guest cart (cart_token exists)
-if (cart_token) {
+if (cart_id) {
 
   cart = await prisma.cart.findUnique({
-    where: { cart_id: cart_token },
+    where: { cart_id: cart_id },
     include: {
       items: {
         include: {
@@ -181,7 +185,7 @@ if (cart_token) {
     // If cart not found, return empty cart with the token
     if (!cart) {
       return res.json({
-        cart_id: cart_token,
+        cart_id: cart_id,
         user_id: null,
         items: [],
         total: 0,
@@ -207,7 +211,7 @@ if (cart_token) {
 
       // Attach guest cart to logged-in user
       cart = await prisma.cart.update({
-        where: { cart_id: cart_token },
+        where: { cart_id: cart_id },
         data: { user_id: userId },
         include: {
           items: {
@@ -243,7 +247,7 @@ if (cart_token) {
 
     return res.json({
       cart_id: cart.cart_id,
-      user_id: cart.user_id,
+      user_id: userId,
       items: formattedItems,
       total,
     });

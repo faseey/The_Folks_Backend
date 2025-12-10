@@ -4,7 +4,7 @@ const {createOrder,getAllOrders,getOrderById,cancelOrder,getUserOrders} = requir
 )
 
 router.post("/create-order", createOrder);
-//router.get("/:order_id", getOrderById);
+router.get("/:order_id", getOrderById);
 router.get("/user_orders", getUserOrders);
 router.put("/cancel/:order_id", cancelOrder);
 

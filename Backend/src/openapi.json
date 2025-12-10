@@ -1,0 +1,278 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "E-Commerce API",
+    "version": "1.0.0",
+    "description": "API documentation for the e-commerce backend"
+  },
+  "servers": [
+    {
+      "url": "/api"
+    }
+  ],
+
+  "paths": {
+    "/user/signup": {
+      "post": {
+        "summary": "User Signup",
+        "responses": {
+          "200": {
+            "description": "User account created"
+          }
+        }
+      }
+    },
+
+    "/user/signin": {
+      "post": {
+        "summary": "User Login",
+        "responses": {
+          "200": {
+            "description": "User logged in"
+          }
+        }
+      }
+    },
+
+    "/user/signout": {
+      "post": {
+        "summary": "User Logout",
+        "responses": {
+          "200": {
+            "description": "User logged out"
+          }
+        }
+      }
+    },
+
+    "/user/me": {
+      "get": {
+        "summary": "Get User Info",
+        "responses": {
+          "200": {
+            "description": "User information"
+          }
+        }
+      },
+      "post": {
+        "summary": "Update User Info",
+        "responses": {
+          "200": {
+            "description": "User info updated"
+          }
+        }
+      }
+    },
+
+    "/products/add": {
+      "post": {
+        "summary": "Add Product (Admin Only)",
+        "description": "Uploads images and creates a product",
+        "responses": {
+          "200": {
+            "description": "Product added successfully"
+          }
+        }
+      }
+    },
+
+    "/products": {
+      "get": {
+        "summary": "Get All Products",
+        "responses": {
+          "200": {
+            "description": "List of all products"
+          }
+        }
+      }
+    },
+
+    "/products/gender/{gender}": {
+      "get": {
+        "summary": "Get Products by Gender",
+        "parameters": [
+          {
+            "name": "gender",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Filtered results by gender"
+          }
+        }
+      }
+    },
+
+    "/products/category/{name}/{gender}": {
+      "get": {
+        "summary": "Get Products by Category & Gender",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "gender",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Filtered results"
+          }
+        }
+      }
+    },
+
+    "/products/{sku}": {
+      "get": {
+        "summary": "Get Product by SKU",
+        "parameters": [
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product details"
+          }
+        }
+      }
+    },
+
+    "/order/create-order": {
+      "post": {
+        "summary": "Create Order",
+        "responses": {
+          "200": {
+            "description": "Order created"
+          }
+        }
+      }
+    },
+
+    "/order/user_orders": {
+      "get": {
+        "summary": "Get User Orders",
+        "responses": {
+          "200": {
+            "description": "List of user orders"
+          }
+        }
+      }
+    },
+
+    "/order/cancel/{order_id}": {
+      "put": {
+        "summary": "Cancel Order",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order cancelled"
+          }
+        }
+      }
+    },
+
+    "/order": {
+      "get": {
+        "summary": "Get All Orders (Admin)",
+        "responses": {
+          "200": {
+            "description": "All orders returned"
+          }
+        }
+      }
+    },
+
+    "/cart/add": {
+      "post": {
+        "summary": "Add Item to Cart",
+        "responses": {
+          "200": {
+            "description": "Item added"
+          }
+        }
+      }
+    },
+
+    "/cart": {
+      "post": {
+        "summary": "Get Cart",
+        "responses": {
+          "200": {
+            "description": "User cart"
+          }
+        }
+      }
+    },
+
+    "/cart/updateitem": {
+      "put": {
+        "summary": "Update Cart Item Quantity",
+        "responses": {
+          "200": {
+            "description": "Cart item updated"
+          }
+        }
+      }
+    },
+
+    "/cart/removeitem": {
+      "delete": {
+        "summary": "Remove Item from Cart",
+        "responses": {
+          "200": {
+            "description": "Item removed"
+          }
+        }
+      }
+    },
+
+    "/cart/clear": {
+      "delete": {
+        "summary": "Clear Cart",
+        "responses": {
+          "200": {
+            "description": "Cart cleared"
+          }
+        }
+      }
+    },
+
+    "/cart/checkout": {
+      "post": {
+        "summary": "Checkout Cart",
+        "responses": {
+          "200": {
+            "description": "Checkout complete"
+          }
+        }
+      }
+    },
+  "/payment/create-payment-intent": {
+  "post": {
+    "summary": "Create Payment Intent",
+    "description": "Generates a payment intent (Stripe) and returns client secret.",
+    "responses": {
+      "200": {
+        "description": "Payment intent created successfully"
+      }
+    }
+  }
+}
+
+  }
+}
