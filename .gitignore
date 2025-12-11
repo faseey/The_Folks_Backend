@@ -1,3 +1,6 @@
 
 /PROJECT NOTES.docx
 .gitignore
+/fastapi/myvenv
+/fastapi/__pycache__
+/fastapi/.env
