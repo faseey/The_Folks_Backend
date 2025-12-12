@@ -145,7 +145,9 @@ async function createReservationWithStock(userId, cartId, cartItems, shippingAdd
         },
         stockCheck: stockCheckResults,
       };
-    });
+    },      {
+        timeout: 30000, // 30 seconds in milliseconds
+      });
 
     return result;
   } catch (err) {

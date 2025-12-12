@@ -118,9 +118,8 @@ model Size {
 }
 
 model Cart {
-  cart_id Int   @id @default(autoincrement())
-  user_id Int?
-  user    User? @relation(fields: [user_id], references: [user_id])
+  cart_id Int   @id 
+  user    User? @relation(fields: [cart_id], references: [user_id])
 
   items CartItem[] @relation(name: "CartToCartItems") // one-to-many
 

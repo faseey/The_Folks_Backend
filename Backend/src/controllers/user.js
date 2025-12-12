@@ -82,7 +82,7 @@ async function userLogin(req, res) {
     const token = createTokenForUser(user);
     res.cookie("token", token, {
       httpOnly: true,
-      secure: true, // use false for Postman/localhost
+      secure: false, // use false for Postman/localhost
       sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
@@ -98,7 +98,7 @@ async function userLogin(req, res) {
       }
     });
   } catch (error) {
-    onsole.error(error,"Error in userLogin");
+    console.error(error,"Error in userLogin");
     res.status(500).json({ error: "Server error" });
   }
 }

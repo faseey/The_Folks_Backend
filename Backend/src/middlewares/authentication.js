@@ -18,10 +18,9 @@ function checkForAuthenticationCookie(tokenName) {
 
       // No token found
       if (!token) {
-        console.log("❌ No authentication token found");
+        console.log(" No authentication token found");
         return next(); // Continue without auth
       }
-      console.log("i am here")
       // Validate token
       const userPayload = await validateToken(token);
       req.user = userPayload;

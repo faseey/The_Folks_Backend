@@ -102,13 +102,19 @@ if (!cart) {
           items: true,
           shipping: true,
         },
-      });
+        
+      },
+    );
 
       // 3) Clear cart
       await tx.cartItem.deleteMany({ where: { cart_id } });
 
       return createdOrder;
-    });
+    },
+          {
+        timeout: 30000, // 30 seconds in milliseconds
+      }
+  );
 
     return res.status(201).json({
       message: "Order created successfully",

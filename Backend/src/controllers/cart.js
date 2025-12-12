@@ -1,12 +1,13 @@
 const prisma = require("../config/database");
-//extra
-//Concurrency: Multiple requests may result in duplicate cart items; consider Prisma transactions.
+const { PrismaClientRustPanicError } = require("../generated/prisma/runtime/library");
 async function addToCart(req, res) {
    console.log(req.body);
   try {
-    const { sku, quantity = 1, cart_id: cart_id } = req.body;
-    const user_id = req.user?.user_id || null;
-    console.log(cart_id ,"in add cart");
+    const { sku, quantity = 1 } = req.body;
+    const user_id = req.user?.user_id;
+    if(!user_id){
+      return res.status(400).json({ error: "signin is required" })
+    }
     console.log(req);
 
     if (!sku) {
@@ -14,46 +15,11 @@ async function addToCart(req, res) {
     }
 
     let cart = null;
-
-    // --------------------------------------------
-    // 1) Determine and prepare the correct cart
-    // --------------------------------------------
-
-    if (user_id) {
-      // Logged-in user path
-      if (cart_id) {
-        // Try attaching guest cart to logged-in user
-        const guestCart = await prisma.cart.findUnique({ where: { cart_id: cart_id } });
-
-        if (guestCart && guestCart.user_id !== user_id) {
-          cart = await prisma.cart.update({
-            where: { cart_id: cart_id },
-            data: { user_id },
-          });
-        }
-      }
-
-      // If no cart resolved yet, find existing or create
-      if (!cart) {
-        cart = await prisma.cart.findFirst({ where: { user_id } });
-      }
+    cart = await prisma.cart.findUnique({ where: { cart_id: user_id } });
 
       if (!cart) {
-        cart = await prisma.cart.create({ data: { user_id } });
+        cart = await prisma.cart.create({ data: { cart_id: user_id } });
       }
-
-    } else {
-      // Guest user path
-      if (cart_id) {
-        cart = await prisma.cart.findUnique({ where: { cart_id: cart_id } });
-      }
-
-      // No cart → create guest cart
-      if (!cart) {
-        cart = await prisma.cart.create({ data: { user_id: null } });
-      }
-    }
-  // 2. Fetch variant & product
     const variant = await prisma.productVariant.findUnique({
       where: { sku },
       include: { product: true },
@@ -121,43 +87,17 @@ async function addToCart(req, res) {
 
 async function getCart(req, res) {
   console.log("in get cart")
-  console.log(req.body);
   try {
-    const { cart_id } = req.body;
-    console.log(cart_id , "cart");
     const userId = req.user?.user_id;
-   // Assuming you have user info in req.user
-    console.log("user", userId);
 
     // If no cart_token, return empty cart
-    if (!cart_id && !userId) {
-      return res.json({
-        cart_id: null,
-        user_id: null,
-        items: [],
-        total: 0,
-      });
+    if (!userId) {
+      return res.status(400).json({ error: "signin is required" })
     }
 let cart = null;
 
-// CASE 1: Guest cart (cart_token exists)
-if (cart_id) {
-
-  cart = await prisma.cart.findUnique({
-    where: { cart_id: cart_id },
-    include: {
-      items: {
-        include: {
-          product: { include: { images: true } },
-          variant: true,
-        },
-      },
-    },
-  });
-}
-  if (userId) {
-    cart = await prisma.cart.findFirst({
-      where: { user_id: userId },
+    cart = await prisma.cart.findUnique({
+      where: { cart_id: userId },
       include: {
         items: {
           include: {
@@ -167,24 +107,8 @@ if (cart_id) {
         },
       },
     });
-  } else {
-  // CASE 2: No cart_token → check if user already has a cart
-if (cart_id) {
 
-  cart = await prisma.cart.findUnique({
-    where: { cart_id: cart_id },
-    include: {
-      items: {
-        include: {
-          product: { include: { images: true } },
-          variant: true,
-        },
-      },
-    },
-  });
-}
-}
-    // If cart not found, return empty cart with the token
+    // If cart not found, return empty cart
     if (!cart) {
       return res.json({
         cart_id: cart_id,
@@ -194,34 +118,7 @@ if (cart_id) {
       });
     }
 
-    // If user is logged in and cart.user_id is null (guest cart)
-    if (userId && !cart.user_id) {
-      // Check if the user has an existing cart
-      const existingUserCart = await prisma.cart.findFirst({
-        where: { user_id: userId },
-      });
 
-      // Delete existing cart if it exists
-      if (existingUserCart) {
-        await prisma.cartItem.deleteMany({
-          where: { cart_id: existingUserCart.cart_id },
-        });
-        await prisma.cart.delete({
-          where: { cart_id: existingUserCart.cart_id },
-        });
-      }
-
-      // Attach guest cart to logged-in user
-      cart = await prisma.cart.update({
-        where: { cart_id: cart_id },
-        data: { user_id: userId },
-        include: {
-          items: {
-            include: { product: { include: { images: true } }, variant: true },
-          },
-        },
-      });
-    }
 
     const formattedItems = cart.items.map((item) => {
       const basePrice = Number(item.product.price);
@@ -261,15 +158,18 @@ if (cart_id) {
 
 async function removeCartItem(req, res) {
   try {
-    const { cart_id, sku } = req.body;
-
-    if (!cart_id || !sku) {
-      return res.status(400).json({ message: "cart_id and sku are required" });
+    const {sku } = req.body;
+    const user_id = req.user?.user_id;
+    if(!user_id){
+      return res.status(400).json({message:"Sigin in required"})
+    }
+    if (!sku) {
+      return res.status(400).json({ message: " sku is required" });
     }
 
     // Find the cart
     const cart = await prisma.cart.findUnique({
-      where: { cart_id },
+      where: { cart_id:user_id },
       include: { items: true },
     });
 
@@ -291,7 +191,6 @@ async function removeCartItem(req, res) {
 
     return res.json({
       message: "Item removed from cart",
-      cart_id,
       sku,
     });
   } catch (err) {
@@ -302,15 +201,15 @@ async function removeCartItem(req, res) {
 
 async function clearCart(req, res) {
   try {
-    const { cart_id } = req.body;
+    const user_id = req.user?.user_id;
 
-    if (!cart_id) {
+    if (!user_id) {
       return res.status(400).json({ message: "cart_id is required" });
     }
 
     // Check if cart exists
     const cart = await prisma.cart.findUnique({
-      where: { cart_id },
+      where: { cart_id : user_id},
       include: { items: true },
     });
 
@@ -329,7 +228,6 @@ async function clearCart(req, res) {
 
     return res.json({
       message: "Cart cleared successfully",
-      cart_id,
     });
   } catch (err) {
     console.error(err);
@@ -339,10 +237,13 @@ async function clearCart(req, res) {
 
 async function updateCartItemQuantity(req, res) {
   try {
-    const { cart_id, sku, quantity } = req.body;
-
-    if (!cart_id || !sku) {
-      return res.status(400).json({ message: "cart_id and sku are required" });
+    const {sku, quantity } = req.body;
+    const user_id = req.user?.user_id
+    if(!user_id){
+      return res.status(400).json({message:"signin is required"})
+    }
+    if (!sku || !quantity) {
+      return res.status(400).json({ message: "sku is required" });
     }
 
     if (!quantity || quantity < 1 || !Number.isInteger(quantity)) {
@@ -350,11 +251,10 @@ async function updateCartItemQuantity(req, res) {
         .status(400)
         .json({ message: "Quantity must be a positive integer" });
     }
-
     // Find the cart item by cart_id and sku
     const cartItem = await prisma.cartItem.findFirst({
-      where: { cart_id, sku },
-      include: { variant: true, },
+      where: { cart_id: user_id},
+      include:{ variant:true}
     });
 
     if (!cartItem) {
@@ -395,15 +295,15 @@ const updatedItem = await prisma.cartItem.update({
 
 async function checkoutCart(req, res) {
   try {
-    const { cart_id } = req.body;
-
-    if (!cart_id) {
-      return res.status(400).json({ message: "cart_id is required" });
+    const user_id = req.user?.user_id;
+    if(!user_id){
+      return res.status(400).json({message:"Sign in required"})
     }
+
 
     // Fetch cart with items and product info
     const cart = await prisma.cart.findUnique({
-      where: { cart_id },
+      where: { cart_id :user_id},
       include: {
         items: {
           include: { product: true },
