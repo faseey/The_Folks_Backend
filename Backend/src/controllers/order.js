@@ -2,17 +2,12 @@ const prisma = require("../config/database")
 const { Decimal } = require("@prisma/client/runtime/library");
 async function createOrder(req, res) {
   try {
-    const { cart_id, shippingAddress, paymentMethod } = req.body;
+    const { shippingAddress, paymentMethod } = req.body;
     const user_id = req.user?.user_id;
 
     if (!user_id) {
       return res.status(401).json({ message: "Unauthorized: User not logged in" });
     }
-
-    if (!cart_id) {
-      return res.status(400).json({ message: "Cart ID is required" });
-    }
-
     if (!shippingAddress) {
       return res.status(400).json({ message: "Shipping address is required" });
     }
@@ -23,21 +18,21 @@ async function createOrder(req, res) {
     }
 
     // Fetch cart items
-    const cartItems = await prisma.cartItem.findMany({ where: { cart_id } });
+    const cartItems = await prisma.cartItem.findMany({ where: { cart_id :user_id} });
     if (!cartItems || cartItems.length === 0) {
       return res.status(400).json({ message: "Cart is empty" });
     }
-    const cart = await prisma.cart.findUnique({
-  where: { cart_id },
-});
+//     const cart = await prisma.cart.findUnique({
+//   where: { cart_id },
+// });
 
-if (!cart) {
-  return res.status(404).json({ message: "Cart not found" });
-}
+// if (!cart) {
+//   return res.status(404).json({ message: "Cart not found" });
+// }
 
-     if (cart.user_id !== user_id) { 
-     return res.status(403).json({ message: "You cannot order this cart" }); 
-     }
+//      if (cart.user_id !== user_id) { 
+//      return res.status(403).json({ message: "You cannot order this cart" }); 
+//      }
 
     // Calculate totals
     const subtotal = cartItems.reduce((sum, item) => sum + Number(item.price_at_time) * item.quantity, 0);
@@ -62,7 +57,6 @@ if (!cart) {
       // 2) Create order
       const createdOrder = await tx.order.create({
         data: {
-          cart_id,
           user_id,
           status: "pending",
           subtotal,
@@ -107,7 +101,7 @@ if (!cart) {
     );
 
       // 3) Clear cart
-      await tx.cartItem.deleteMany({ where: { cart_id } });
+      await tx.cartItem.deleteMany({ where: { cart_id : user_id } });
 
       return createdOrder;
     },
@@ -120,7 +114,6 @@ if (!cart) {
       message: "Order created successfully",
       order: {
         order_id: order.order_id,
-        cart_id: order.cart_id,
         user_id: order.user_id,
         status: order.status,
         total_amount: order.total_amount,

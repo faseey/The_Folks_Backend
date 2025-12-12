@@ -1,5 +1,4 @@
 const prisma = require("../config/database");
-const { PrismaClientRustPanicError } = require("../generated/prisma/runtime/library");
 async function addToCart(req, res) {
    console.log(req.body);
   try {
