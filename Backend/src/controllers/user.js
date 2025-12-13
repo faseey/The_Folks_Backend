@@ -150,7 +150,7 @@ async function userSignout(req,res) {
     sameSite: "lax",   // same as login
     path: "/",         // same as login
 });}catch(error){
-  console.log(errpr,"Error in signout")
+  console.log(error,"Error in signout")
 }
 return res.status(200).json({ message: "Logged out successfully" });
 }

@@ -110,7 +110,6 @@ let cart = null;
     // If cart not found, return empty cart
     if (!cart) {
       return res.json({
-        cart_id: cart_id,
         user_id: null,
         items: [],
         total: 0,
