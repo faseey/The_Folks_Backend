@@ -6,9 +6,9 @@ const prisma = require("../config/database");
 
 const stripe = require("../config/stripe");
 
-async function createReservationWithStock(userId, cartId, cartItems, shippingAddress) {
+async function createReservationWithStock(userId, cartItems, shippingAddress) {
   try {
-    console.log(`[RESERVATION] Creating reservation for user ${userId}, cart ${cartId}`);
+    console.log(`[RESERVATION] Creating reservation for user ${userId}`);
 
     const result = await prisma.$transaction(async (tx) => {
       // Step 1: Validate cart items exist
@@ -112,7 +112,6 @@ async function createReservationWithStock(userId, cartId, cartItems, shippingAdd
         metadata: {
           reservationId: reservation.id,
           userId: userId,
-          cartId: cartId,
         },
         payment_method_types: ["card"],
       });
