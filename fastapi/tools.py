@@ -8,71 +8,60 @@ import re
 def get_schema_for_products() -> str:
     """This tool will give product and product variants schema for fetching products"""
     return """
-TABLE categories
+TABLE "Category"
 - category_id (INT, PK)
 - name (STRING, UNIQUE)
 - discount_percentage (INT, nullable)
 
-TABLE products
+TABLE "Product"
 - product_id (INT, PK)
 - name (STRING)
 - description (STRING, nullable)
 - sku (STRING, UNIQUE)
 - price (DECIMAL)
 - discount_percentage (INT, nullable)
-- gender (ENUM)
-- is_new_arrival (BOOLEAN)
-- category_id (FK -> categories.category_id)
+- gender (ENUM: 'MEN', 'WOMEN')
+- is_new_arrival (BOOLEAN, default: false)
+- category_id (INT, FK -> Category.category_id)
 - created_at (DATETIME)
 - updated_at (DATETIME)
 
-TABLE product_images
+TABLE "ProductImage"
 - image_id (INT, PK)
-- product_id (FK -> categories.category_id)
+- product_id (INT, FK -> Product.product_id)
 - url (STRING, UNIQUE)
 
-TABLE sizes
+TABLE "Size"
 - size_id (INT, PK)
-- value (STRING)            -- e.g. XS, S, M, L, 42
+- value (STRING) - e.g., "XS", "S", "M", "L", "42"
 - sort_order (INT, nullable)
 - display_label (STRING, nullable)
-- category_id (FK -> categories.category_id)
+- category_id (INT, FK -> Category.category_id)
 - created_at (DATETIME)
 - updated_at (DATETIME)
 
-TABLE product_variants
+TABLE "ProductVariant"
 - variant_id (INT, PK)
 - sku (STRING, UNIQUE)
-- product_id (FK -> categories.category_id)
-- size_id (INT, FK → sizes.size_id)
-- size (STRING)
+- product_id (INT, FK -> Product.product_id)
+- size_id (INT, FK -> Size.size_id)
+- size (STRING) - e.g., "XS", "S", "M", "L"
 - color (STRING, nullable)
-- stock (INT)
-- reserved_stock (INT)
-
-enum Gender 
-- MEN
-- WOMEN
-
+- stock (INT, default: 0)
+- reservedStock (INT, default: 0)
 
 UNIQUE CONSTRAINTS
-- product_variants(product_id, size_id, color)
-- sizes(category_id, value)
+- "ProductVariant"(product_id, size_id, color)
+- "Size"(category_id, value)
 
 RELATIONSHIPS
-- One category has many products
-- One category has many sizes
-- One product has many variants
-- One product has many images
-- One size belongs to one category
-- One variant belongs to one product and one size
-
-### Constraints and Directives:
-...
-**Case Sensitivity:** All string comparisons involving user-provided text (e.g., product names, colors, categories, sizes) **MUST** use the `LOWER()` function on both the database column and the search term to ensure case-insensitive matching.
-**Gender ENUM Handling:** The `gender` column stores values as uppercase ENUMs (`'MEN'`, `'WOMEN'`). Therefore, when filtering by gender, convert the user's gender search term to uppercase using `UPPER()` before comparison (e.g., `p.gender = UPPER('men')`).
+- One Category has many Products
+- One Category has many Sizes
+- One Product has many ProductVariants
+- One Product has many ProductImages
+- One Size belongs to one Category
+- One ProductVariant belongs to one Product and one Size
 """
-
 FORBIDDEN_KEYWORDS = {
     "insert", "update", "delete", "drop", "alter",
     "create", "truncate", "merge", "call",
@@ -80,19 +69,20 @@ FORBIDDEN_KEYWORDS = {
 }
 
 @tool
-def validate_sql(sql: str) -> None:
+def validate_sql(sql: str) -> str:
     """
     Validates that SQL is a safe, read-only PostgreSQL SELECT query.
-    Raises ValueError if invalid.
+    Returns success message or error details.
     """
     try:
         if not sql or not isinstance(sql, str):
             raise ValueError("SQL query is empty or invalid")
 
-        # Normalize
+        # Remove markdown code blocks if present
+        sql = sql.replace("```sql", "").replace("```", "").strip()
+        
         normalized = sql.strip().lower()
 
-        # Must start with SELECT or WITH (CTE)
         if not (normalized.startswith("select") or normalized.startswith("with")):
             raise ValueError("Only SELECT queries are allowed")
 
@@ -100,8 +90,11 @@ def validate_sql(sql: str) -> None:
         normalized = re.sub(r"--.*?$", "", normalized, flags=re.MULTILINE)
         normalized = re.sub(r"/\*.*?\*/", "", normalized, flags=re.DOTALL)
 
-        # Single statement only
-        if ";" in normalized[:-1]:
+        # Remove trailing semicolon before checking for multiple statements
+        normalized_no_semicolon = normalized.rstrip(";").strip()
+        
+        # Check for multiple statements (semicolon not at the end)
+        if ";" in normalized_no_semicolon:
             raise ValueError("Multiple SQL statements are not allowed")
 
         # Check forbidden keywords
@@ -110,32 +103,38 @@ def validate_sql(sql: str) -> None:
             if token in FORBIDDEN_KEYWORDS:
                 raise ValueError(f"Forbidden SQL operation detected: {token.upper()}")
 
-        # Optional: block SELECT *
+        # Block SELECT *
         if re.search(r"select\s+\*", normalized):
             raise ValueError("SELECT * is not allowed")
 
-        # Passed all checks
-        return None
-    except ValueError as e:
-        return f"Validation error abort{str(e)}"
+        return "SQL validation passed. Query is safe to execute."
 
-@tool
-def execute_query(generatedSql:str) -> str:
-    """This tool will validate SQL for SQLAlchemy, execute it via SQLAlchemy, and return JSON results."""
-    try:
-        validate_sql(generatedSql)
     except ValueError as e:
         return f"Validation error: {str(e)}"
 
-    ##execute 
+@tool
+def execute_query(generatedSql: str) -> str:
+    """
+    Executes a SQL query and returns JSON results.
+    """
     try:
-        with engine.connect() as conn:
-            result = conn.execute(text(generatedSql))
-            rows = [dict(row) for row in result]
-            json_result = json.dumps(rows,default=str)
-            return json_result
+        # Remove markdown code blocks if present
+        sql = generatedSql.replace("```sql", "").replace("```", "").strip()
         
+        with engine.connect() as conn:
+            result = conn.execute(text(sql))
+            # Get column names
+            columns = result.keys()
+            # Convert rows to dictionaries properly
+            rows = []
+            for row in result:
+                row_dict = {}
+                for i, col in enumerate(columns):
+                    row_dict[col] = row[i]
+                rows.append(row_dict)
+            
+            json_result = json.dumps(rows, default=str)
+            return json_result
 
-    except ValueError as e:
+    except Exception as e:
         return f"Execution error: {str(e)}"
-  
