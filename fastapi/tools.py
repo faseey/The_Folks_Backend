@@ -1,21 +1,38 @@
+from decimal import Decimal
+from datetime import datetime
 from langchain.tools import tool
 import json
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from database import engine
 import re
+
+def json_serializer(obj):
+    if isinstance(obj, Decimal):
+        return float(obj)
+    elif isinstance(obj, datetime):
+        return obj.isoformat()
+    raise TypeError(f"Type {type(obj)} not serializable")
 
 @tool
 def get_schema_for_products() -> str:
     """This tool will give product and product variants schema for fetching products"""
     return """
+AVAILABLE CATEGORIES (Only 3 exist):
+- "shirts"
+- "hoodies"
+- "pants"
+
+Use these exact category names when filtering by category.
+
 TABLE "Category"
 - category_id (INT, PK)
-- name (STRING, UNIQUE)
+- name (STRING, UNIQUE) - Values: 'shirts', 'hoodies', 'pants'
 - discount_percentage (INT, nullable)
 
 TABLE "Product"
 - product_id (INT, PK)
-- name (STRING)
+- name (STRING) - Product name/description
 - description (STRING, nullable)
 - sku (STRING, UNIQUE)
 - price (DECIMAL)
@@ -61,6 +78,13 @@ RELATIONSHIPS
 - One Product has many ProductImages
 - One Size belongs to one Category
 - One ProductVariant belongs to one Product and one Size
+
+SEARCH PATTERNS:
+1. Search by product name: WHERE LOWER(p.name) LIKE LOWER('%search_term%')
+2. Search by category: JOIN "Category" c ON p.category_id = c.category_id WHERE LOWER(c.name) = LOWER('shirts') or LOWER(c.name) = LOWER('hoodies') or LOWER(c.name) = LOWER('pants')
+3. Filter by gender: WHERE p.gender = 'MEN' or p.gender = 'WOMEN'
+4. Always include images: LEFT JOIN "ProductImage" pi ON p.product_id = pi.product_id
+5. Select columns: p.sku, p.name, p.price, pi.url AS image_url
 """
 FORBIDDEN_KEYWORDS = {
     "insert", "update", "delete", "drop", "alter",
@@ -76,7 +100,8 @@ def validate_sql(sql: str) -> str:
     """
     try:
         if not sql or not isinstance(sql, str):
-            raise ValueError("SQL query is empty or invalid")
+            return json.dumps({"success": False, "error": "SQL query is empty or invalid"})
+
 
         # Remove markdown code blocks if present
         sql = sql.replace("```sql", "").replace("```", "").strip()
@@ -84,7 +109,7 @@ def validate_sql(sql: str) -> str:
         normalized = sql.strip().lower()
 
         if not (normalized.startswith("select") or normalized.startswith("with")):
-            raise ValueError("Only SELECT queries are allowed")
+            return json.dumps({"success": False, "error":"Invalid Query"})
 
         # Remove SQL comments
         normalized = re.sub(r"--.*?$", "", normalized, flags=re.MULTILINE)
@@ -95,22 +120,24 @@ def validate_sql(sql: str) -> str:
         
         # Check for multiple statements (semicolon not at the end)
         if ";" in normalized_no_semicolon:
-            raise ValueError("Multiple SQL statements are not allowed")
+            return json.dump({"success": False, "error" :"multiple queries not allowed"})
 
         # Check forbidden keywords
         tokens = re.findall(r"\b[a-z_]+\b", normalized)
         for token in tokens:
             if token in FORBIDDEN_KEYWORDS:
-                raise ValueError(f"Forbidden SQL operation detected: {token.upper()}")
+                return json.dump({"success": False ,"error":"Only Select Queries are allowed"})
 
         # Block SELECT *
         if re.search(r"select\s+\*", normalized):
-            raise ValueError("SELECT * is not allowed")
+            return json.dumps({"success": False,"error":"SELECT * is not allowed"})
+        
+        print("validations passed")
+        return json.dumps({"success": True, "message": "SQL validation passed"})
 
-        return "SQL validation passed. Query is safe to execute."
+    except Exception as e:
+        return json.dumps({"success": False, "error": f"Validation error: {str(e)}"})
 
-    except ValueError as e:
-        return f"Validation error: {str(e)}"
 
 @tool
 def execute_query(generatedSql: str) -> str:
@@ -133,8 +160,11 @@ def execute_query(generatedSql: str) -> str:
                     row_dict[col] = row[i]
                 rows.append(row_dict)
             
-            json_result = json.dumps(rows, default=str)
+            json_result = json.dumps({"success": True, "data" :rows},default=json_serializer)
             return json_result
 
+    except SQLAlchemyError as e:
+        return json.dumps({"success": False, "error": f"Database error: {str(e)}"})
     except Exception as e:
-        return f"Execution error: {str(e)}"
+        return json.dumps({"success": False, "error": f"Execution error: {str(e)}"})
+
