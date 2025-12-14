@@ -1,9 +1,18 @@
-from fastapi import FastAPI
+from fastapi import FastAPI , HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import text
 from database import engine
+from agent import run_sql_agent
+from pydantic import BaseModel
+import json
+
 
 app = FastAPI()
+
+class SearchQuery(BaseModel):
+    query: str
+
+
 
 
 @app.on_event("startup")
@@ -20,4 +29,31 @@ async def startup_event():
 @app.get('/')
 async def root():
     return{"message" : "Hello World"}
+
+@app.post('/api/product/search')
+async def search_product(search:SearchQuery):
+    try:
+        query =  search.query.strip()
+
+        if not query or len(query) < 4:
+            raise HTTPException(
+                status_code=400,
+                detail="Search query must be at least 4 characters long"
+            )
+        
+        result = run_sql_agent(query)
+        data = json.loads(result)
+
+        return {"success":True, "data":data}
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+
+        raise HTTPException(
+            status_code = 500,
+            detail = f"Seach Failed: {str(e)}"
+)
+
+
 
