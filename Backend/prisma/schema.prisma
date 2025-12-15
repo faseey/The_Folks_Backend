@@ -26,8 +26,7 @@ model User {
 }
 
 model UserProfile {
-  profile_id  Int     @id @default(autoincrement())
-  user_id     Int     @unique
+  profile_id  Int     @id @unique
   first_name  String
   last_name   String
   email       String
@@ -36,7 +35,7 @@ model UserProfile {
   phone       String
   city        String
   postal_code String
-  user        User    @relation(fields: [user_id], references: [user_id])
+  user        User    @relation(fields: [profile_id], references: [user_id])
 }
 
 enum Gender {

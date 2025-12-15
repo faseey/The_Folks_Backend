@@ -154,72 +154,88 @@ async function userSignout(req,res) {
 }
 return res.status(200).json({ message: "Logged out successfully" });
 }
-async function userInfo(req, res) {
-  try {
-    const  email = req.user.email; 
-    if (!email) return res.status(400).json({ error: "Email is required" });
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-      include: { 
-        userProfile: true
-      }
-    });
-
-    if (!user) return res.status(404).json({ error: "User not found" });
-
-    // pick only needed fields
-    const data = {
-      first_name: user.userProfile?.first_name || "",
-      last_name: user.userProfile?.last_name || "",
-      email: user.email,
-      phone: user.userProfile?.phone || ""
-    };
-
-    res.json({ user: data });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Server error" });
+async function userInfo(req ,res) {
+  console.log("in user info", req.user)
+  const userId = req.user?.user_id;
+  try{
+  if(!userId){
+    return res.status(400).json({error :"login first"});
   }
+  const user = await prisma.user.findUnique(
+    {
+      where:{user_id :userId},
+      include:{
+        userProfile:true
+      }
+    }
+  );
+  if(!user){
+    return res.status(404).json({message:"user not found"})
+  }
+  if(!user.userProfile){
+    res.json({
+      "userProfile": null,
+      "needProfile":true
+
+    })
+  }
+  return res.json({
+    userProfile: user.userProfile
+  })
+
+}catch(error){
+    console.log(error);
+    res.status(500).json({error:"Server error"})
+  } 
 }
 async function updateUserInfo(req, res) {
+  
   try {
-    const { email, first_name, last_name, phone } = req.body;
-
-    if (!email) return res.status(400).json({ error: "Email is required" });
-
-    // Find the user
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return res.status(404).json({ error: "User not found" });
-
-    // 2️⃣ Upsert UserProfile
-    const updatedProfile = await prisma.userProfile.upsert({
-      where: { user_id: user.user_id },
-      update: {
-        first_name,
-        last_name,
-        phone
-      },
-      create: {
-        user_id: user.user_id,
-        first_name,
-        last_name,
-        phone,
-        email,
-        address: "",       // default empty
-        appartment: "",
-        city: "",
-        postal_code: ""
+      const userId = req.user?.user_id;
+      if(!userId){
+        return res.status(400).json({error : "user not authenticated"})
       }
-    });
+    const { first_name, last_name, phone,address,appartment,city,postal_code } = req.body;
+      if(!first_name || !last_name || !phone || !address||!appartment||!city||!postal_code){
+        return res.json({message:"all fields are reuiqred"})
+      }
+    // Find the user
+    const user = await prisma.user.findUnique({ where: { user_id:userId } ,include:{userProfile : true}});
+    if (!user) return res.status(404).json({ error: "User not found" });
+      const updatedUserProfile = await prisma.userProfile.upsert({
+        where:{profile_id:userId},
+        update: {
+          profile_id:userId,
+          first_name,
+          last_name,
+          email:user.email,
+          phone,
+          address,
+          appartment,
+          city,
+          postal_code
+        },
+        create :{
+          profile_id:userId,
+          first_name,
+          last_name,
+          email:user.email,
+          phone,
+          address,
+          appartment,
+          city,
+          postal_code
+        }
 
-    res.json({ user: updatedProfile });
+      })
+      return res.json({message : "user profile completed successfully","userProfile" : updatedUserProfile})
+
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Server error" });
   }
 }
-
 
 
 module.exports = { userSignup, userLogin,adminLogin , userSignout, userInfo , updateUserInfo };
