@@ -98,8 +98,6 @@ def run_sql_agent(user_query: str) -> str:
             MessagesPlaceholder(variable_name="messages"),
             ("human", "Now generate the SQL query based on the schema and user request.")
         ])
-        
-
         #Chaning
         chain = prompt | llm
         response = chain.invoke({"messages": messages})
@@ -124,7 +122,7 @@ def run_sql_agent(user_query: str) -> str:
         print(f"Validation: {validation_result}\n")
         
         # Step 4: Execute SQL
-        print("⚡ Step 4: Executing SQL query...")
+        print("Step 4: Executing SQL query...")
         execution = execute_query.invoke({"generatedSql": sql_query})
         print(f"Execution complete!\n")
         execution_result = json.loads(execution)

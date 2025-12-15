@@ -32,7 +32,7 @@ TABLE "Category"
 
 TABLE "Product"
 - product_id (INT, PK)
-- name (STRING) - Product name/description/color
+- name (STRING) - Product name/description/color 
 - description (STRING, nullable)
 - sku (STRING, UNIQUE)
 - price (DECIMAL)
@@ -79,7 +79,10 @@ RELATIONSHIPS
 - One ProductVariant belongs to one Product and one Size
 
 SEARCH PATTERNS:
-1. Search by product name: WHERE LOWER(p.name) LIKE LOWER('%search_term%')
+1.Search by product name: WHERE LOWER(p.name) LIKE LOWER('%search_term%')
+   - For skin color queries: extract only the COLOR word (beige, ivory, tan, nude, etc.), 
+     not the phrase "skin colour"
+   - Example: "skin colour " → search for '%skin%' only
 2. Search by category: JOIN "Category" c ON p.category_id = c.category_id WHERE LOWER(c.name) = LOWER('shirts') or LOWER(c.name) = LOWER('hoodies') or LOWER(c.name) = LOWER('pants')
 3. Filter by gender: WHERE p.gender = 'MEN' or p.gender = 'WOMEN'
 4. Always include images: LEFT JOIN "ProductImage" pi ON p.product_id = pi.product_id
