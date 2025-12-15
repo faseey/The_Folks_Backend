@@ -89,11 +89,12 @@ async function addProduct(req, res) {
 
 
 // Get all Products
+//pagination must be used
 async function getAllProducts(req, res) {
 
   try {
     const products = await prisma.product.findMany({
-      include: { images: true, category: true },
+      include: { images: true},
     });
     res.json(products);
   } catch (err) {
@@ -156,7 +157,7 @@ async function getProductsByGender(req, res) {
   const { gender } = req.params;
   const products = await prisma.product.findMany({
     where: { gender },
-    include: { images: true, category: true },
+    include: { images: true },
   });
   res.json(products);
 }

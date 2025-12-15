@@ -28,10 +28,6 @@ const {handleWebhook} = require("./controllers/payment.js");
 const { initializeCronJobs } = require("./services/cronjobs"); 
 const errorHandler = require("./middlewares/errorhandler.js")
 
-// Run every 5 minutes
-setInterval(async () => {
-  await processExpiredReservations();
-}, 5 * 60 * 1000);
 
 app.post(
   "/api/payment/webhook",

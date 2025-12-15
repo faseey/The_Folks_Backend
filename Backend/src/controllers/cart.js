@@ -1,6 +1,5 @@
 const prisma = require("../config/database");
 async function addToCart(req, res) {
-   console.log(req.body);
   try {
     const { sku, quantity = 1 } = req.body;
     const user_id = req.user?.user_id;
@@ -85,7 +84,6 @@ async function addToCart(req, res) {
 }
 
 async function getCart(req, res) {
-  console.log("in get cart")
   try {
     const userId = req.user?.user_id;
 
@@ -216,7 +214,7 @@ async function clearCart(req, res) {
     }
 
     if (cart.items.length === 0) {
-      return res.json({ message: "Cart is already empty", cart_id });
+      return res.json({ message: "Cart is already empty" });
     }
 
     // Delete all cart items
@@ -234,7 +232,7 @@ async function clearCart(req, res) {
 }
 
 async function updateCartItemQuantity(req, res) {
-  console.log("in update cart");
+
   try {
     const {sku, quantity } = req.body;
     const user_id = req.user?.user_id
@@ -242,7 +240,7 @@ async function updateCartItemQuantity(req, res) {
       return res.status(400).json({message:"signin is required"})
     }
     if (!sku || !quantity) {
-      return res.status(400).json({ message: "sku is required" });
+      return res.status(400).json({ message: "sku  AND quantity is required" });
     }
 
     if (!quantity || quantity < 1 || !Number.isInteger(quantity)) {
