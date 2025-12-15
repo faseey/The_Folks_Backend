@@ -213,6 +213,7 @@ model StockReservation {
   status          ReservationStatus @default(HELD)
   expiresAt       DateTime
   paymentIntentId String?           @unique
+  shippingAddress  Json
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

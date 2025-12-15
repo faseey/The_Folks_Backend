@@ -11,7 +11,7 @@ router.post('/admin/signin',adminLogin);
 //user
 router.post('/signup',userSignup);
 router.post('/signin', userLogin);
-router.post('/signout', userSignout);
+router.get('/signout', userSignout);
 router.get("/me",userInfo);
 router.post("/me/",updateUserInfo);
 

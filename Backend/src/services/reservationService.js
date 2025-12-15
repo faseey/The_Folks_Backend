@@ -51,6 +51,7 @@ async function createReservationWithStock(userId, cartItems, shippingAddress) {
           user_id: userId,
           status: "HELD",
           expiresAt,
+          shippingAddress
         },
       });
 
@@ -211,6 +212,7 @@ async function finalizeReservation(paymentIntentId) {
 
       console.log("[FINALIZE] Calculated totals:", { subtotal, discountTotal, total });
       console.log("RESERVED ITEM RAW VALUES", reservedItems);
+      const { first_name, last_name, phone, email, address_line1, address_line2, city, postal_code, country } = reservation.shippingAddress;
 
       // Step 3: Create Order with order items
       const order = await tx.order.create({
@@ -224,14 +226,15 @@ async function finalizeReservation(paymentIntentId) {
           payment_method: "stripe",
           shipping: {
             create: {
-              first_name: reservation.user?.username || "Order",
-              last_name: "Fulfillment",
-              phone: "N/A",
-              email: reservation.user?.email || "N/A",
-              address_line1: "N/A",
-              city: "N/A",
-              postal_code: "N/A",
-              country: "N/A",
+              first_name,
+              last_name,
+              phone,
+              email,
+              address_line1,
+              address_line2 : address_line2 || " N/A",
+              city,
+              postal_code,
+              country,
             },
           },
           items: {

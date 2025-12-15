@@ -4,7 +4,7 @@ const { addToCart , getCart , removeCartItem  , clearCart,getUserCart , updateCa
 const router = express.Router();
 
 router.post("/add", addToCart);
-router.post("/", getCart);
+router.get("/", getCart);//
 router.put("/updateitem", updateCartItemQuantity);  // NEW
 router.delete("/removeitem/", removeCartItem);//post for flutter
 router.get("/clear", clearCart);
