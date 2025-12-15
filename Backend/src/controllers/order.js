@@ -22,17 +22,6 @@ async function createOrder(req, res) {
     if (!cartItems || cartItems.length === 0) {
       return res.status(400).json({ message: "Cart is empty" });
     }
-//     const cart = await prisma.cart.findUnique({
-//   where: { cart_id },
-// });
-
-// if (!cart) {
-//   return res.status(404).json({ message: "Cart not found" });
-// }
-
-//      if (cart.user_id !== user_id) { 
-//      return res.status(403).json({ message: "You cannot order this cart" }); 
-//      }
 
     // Calculate totals
     const subtotal = cartItems.reduce((sum, item) => sum + Number(item.price_at_time) * item.quantity, 0);
@@ -204,7 +193,6 @@ async function getOrderById(req, res) {
       include: {
         items: true,
         shipping: true,
-        user: { select: { user_id: true, email: true, first_name: true, last_name: true } },
       },
     });
 

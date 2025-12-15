@@ -32,7 +32,7 @@ TABLE "Category"
 
 TABLE "Product"
 - product_id (INT, PK)
-- name (STRING) - Product name/description
+- name (STRING) - Product name/description/color
 - description (STRING, nullable)
 - sku (STRING, UNIQUE)
 - price (DECIMAL)
@@ -50,7 +50,7 @@ TABLE "ProductImage"
 
 TABLE "Size"
 - size_id (INT, PK)
-- value (STRING) - e.g., "XS", "S", "M", "L", "42"
+- value (STRING) - e.g., "XS", "S", "M", "L", "W28_L30" , "W30_L32"
 - sort_order (INT, nullable)
 - display_label (STRING, nullable)
 - category_id (INT, FK -> Category.category_id)
@@ -62,8 +62,7 @@ TABLE "ProductVariant"
 - sku (STRING, UNIQUE)
 - product_id (INT, FK -> Product.product_id)
 - size_id (INT, FK -> Size.size_id)
-- size (STRING) - e.g., "XS", "S", "M", "L"
-- color (STRING, nullable)
+- size (STRING) - e.g., "XS", "S", "M", "L" , "W28_L30" , "W30_L32"
 - stock (INT, default: 0)
 - reservedStock (INT, default: 0)
 

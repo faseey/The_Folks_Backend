@@ -1,10 +1,38 @@
 const cron = require("node-cron");
-const { processExpiredReservations } = require("../services/reservationService");
+const prisma = require("../config/database")
 
-/**
- * Initialize all scheduled jobs
- * Call this ONCE in your server startup (app.js or server.js)
- */
+
+async function processExpiredReservations() {
+  try {
+    console.log(`[CRON] Running expired reservation cleanup...`);
+
+    const now = new Date();
+    const expiredReservations = await prisma.stockReservation.findMany({
+      where: {
+        status: "HELD",
+        expiresAt: { lt: now },
+      },
+      include: { items: true },
+    });
+
+    console.log(`[CRON] Found ${expiredReservations.length} expired reservations`);
+
+    for (const reservation of expiredReservations) {
+      try {
+        await releaseReservation(reservation.id, "EXPIRED");
+      } catch (err) {
+        console.error(
+          `[CRON ERROR] Failed to release reservation ${reservation.id}: ${err.message}`
+        );
+      }
+    }
+
+    console.log(`[CRON] Cleanup completed`);
+  } catch (err) {
+    console.error(`[CRON ERROR] ${err.message}`);
+  }
+}
+
 function initializeCronJobs() {
   console.log("[CRON] Initializing scheduled jobs...");
 

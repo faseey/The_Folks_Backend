@@ -42,7 +42,6 @@ model UserProfile {
 enum Gender {
   MEN
   WOMEN
-  UNISEX
 }
 
 model Category {

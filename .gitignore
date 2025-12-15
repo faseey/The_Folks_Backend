@@ -4,3 +4,6 @@
 /fastapi/myvenv
 /fastapi/__pycache__
 /fastapi/.env
+fastapi/test2.py 
+fastapi/sqlagent.py
+fastapi/test.py 

@@ -1,7 +1,6 @@
 require("dotenv").config();
 const cors = require("cors");
 const express = require("express")
-const path = require("path")
 const cookieParser = require('cookie-parser')
 const prisma = require("./config/database");
 const PORT =3000;
@@ -27,7 +26,7 @@ const orderRoutes = require("./routes/order");
 const paymentWebhookRouter = require("./routes/paymentWebhook");
 const {handleWebhook} = require("./controllers/payment.js");
 const { initializeCronJobs } = require("./services/cronjobs"); 
-const { processExpiredReservations } = require("./services/reservationService");
+const errorHandler = require("./middlewares/errorhandler.js")
 
 // Run every 5 minutes
 setInterval(async () => {
@@ -55,9 +54,11 @@ app.use("/api/cart", cartRoutes);
 app.use("/api/order", orderRoutes);
 app.use("/api/payment", paymentWebhookRouter);
 
+//CRON JOB
 
 initializeCronJobs();
 //EXIT
+
 process.on('SIGINT', async () => {
   console.log('\n Shutting down gracefully...');
   await prisma.$disconnect();
@@ -67,3 +68,5 @@ process.on('SIGINT', async () => {
 
 app.listen(PORT,() =>{console.log(`Server started at port : ${PORT}`)
 })
+
+app.use(errorHandler);

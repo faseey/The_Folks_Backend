@@ -5,13 +5,13 @@ function checkForAuthenticationCookie(tokenName) {
     try {
       let token = null;
 
-      // ✅ Check for token in Authorization header (for mobile)
+      //  Check for token in Authorization header (for mobile)
       const authHeader = req.headers.authorization;
       if (authHeader && authHeader.startsWith('Bearer ')) {
         token = authHeader.substring(7); // Remove "Bearer " prefix
       }
 
-      // ✅ Check for token in cookies (for web/browser)
+      //  Check for token in cookies (for web/browser)
       if (!token) {
         token = req.cookies[tokenName];
       }
@@ -24,7 +24,7 @@ function checkForAuthenticationCookie(tokenName) {
       // Validate token
       const userPayload = await validateToken(token);
       req.user = userPayload;
-      console.log("✅ User authenticated:", req.user);
+      console.log(" User authenticated:", req.user);
 
     } catch (err) {
       console.error("Token validation error:", err);

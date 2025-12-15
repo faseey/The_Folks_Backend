@@ -234,6 +234,7 @@ async function clearCart(req, res) {
 }
 
 async function updateCartItemQuantity(req, res) {
+  console.log("in update cart");
   try {
     const {sku, quantity } = req.body;
     const user_id = req.user?.user_id
@@ -251,7 +252,7 @@ async function updateCartItemQuantity(req, res) {
     }
     // Find the cart item by cart_id and sku
     const cartItem = await prisma.cartItem.findFirst({
-      where: { cart_id: user_id},
+      where: { cart_id: user_id,sku: sku,},
       include:{ variant:true}
     });
 

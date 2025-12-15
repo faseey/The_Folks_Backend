@@ -43,7 +43,7 @@ LEFT JOIN "ProductImage" pi ON p.product_id = pi.product_id
 WHERE LOWER(c.name) = LOWER('hoodies')
 
 PRODUCT NAME SEARCH EXAMPLE:
-If user says "black shirt", generate:
+If user says "black shirts", generate:
 SELECT p.sku, p.name, p.price, pi.url AS image_url 
 FROM "Product" p 
 LEFT JOIN "ProductImage" pi ON p.product_id = pi.product_id 
