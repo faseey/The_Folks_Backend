@@ -25,6 +25,7 @@ const cartRoutes = require("./routes/user/cart");
 const orderRoutes = require("./routes/user/order");
 //ADMINROUTES
 const adminRoutes = require("./routes/admin/adminauth.js")
+const dashboardRoutes = require("./routes/admin/dashboard.js")
 
 
 
@@ -58,6 +59,7 @@ app.use("/api/payment", paymentWebhookRouter);
 
 //ADMIN ENDPOINTS
 app.use("/api/admin" ,adminRoutes);
+app.use("/api/admin/dashboard" ,adminOnly,dashboardRoutes);
 
 //CRON JOB
 

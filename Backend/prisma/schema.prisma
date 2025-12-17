@@ -85,6 +85,7 @@ model ProductVariant {
   size          String
   color         String?
   stock         Int     @default(0) @db.SmallInt
+  totalstock    Int
   reservedStock Int     @default(0)
   product       Product @relation(fields: [product_id], references: [product_id], onDelete: Cascade)
 
@@ -116,7 +117,7 @@ model Size {
 }
 
 model Cart {
-  cart_id Int   @id 
+  cart_id Int   @id
   user    User? @relation(fields: [cart_id], references: [user_id])
 
   items CartItem[] @relation(name: "CartToCartItems") // one-to-many
@@ -213,7 +214,7 @@ model StockReservation {
   status          ReservationStatus @default(HELD)
   expiresAt       DateTime
   paymentIntentId String?           @unique
-  shippingAddress  Json
+  shippingAddress Json
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

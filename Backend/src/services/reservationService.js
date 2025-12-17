@@ -1,6 +1,6 @@
 const prisma = require("../config/database");
 const stripe = require("../config/stripe");
-
+//if user creates a sec reservation delete the previous first res.status == held  : expired
 async function createReservationWithStock(userId, cartItems, shippingAddress) {
   try {
     console.log(`[RESERVATION] Creating reservation for user ${userId}`);

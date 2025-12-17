@@ -1,7 +1,7 @@
 const prisma = require("../../config/database.js");
 const bcrypt = require("bcryptjs");
 const { createTokenForUser } = require("../../services/authentication.js");
-
+//checking if user is sign in already donot signin then res. logout first
 async function userSignup(req, res) {
   try {
     const { email, username, password } = req.body;
