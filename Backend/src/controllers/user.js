@@ -138,7 +138,7 @@ async function adminLogin(req, res) {
       message: "Login successful",
     });
   } catch (error) {
-    onsole.error(error,"Error in Admin Login");
+    console.error(error,"Error in Admin Login");
     res.status(500).json({ error: "Server error" });
   }
 }

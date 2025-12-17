@@ -47,6 +47,9 @@ async function addToCart(req, res) {
 
     if (existing) {
       const newQty = existing.quantity + quantity;
+      if(newQty > variant.stock){
+        return res.status(400).json({error:"stock quantity exceded"})
+      }
 
       const updated = await prisma.cartItem.update({
         where: { cart_item_id: existing.cart_item_id },
