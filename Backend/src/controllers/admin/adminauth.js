@@ -1,4 +1,4 @@
-const prisma = require("../config/database.js");
+const prisma = require("../../config/database.js");
 const bcrypt = require("bcryptjs");
 
 

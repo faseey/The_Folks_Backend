@@ -1,6 +1,6 @@
-const stripe = require("../config/stripe")
-const prisma = require("../config/database");
-const { finalizeReservation, releaseReservation ,createReservationWithStock} = require("../services/reservationService");
+const stripe = require("../../config/stripe")
+const prisma = require("../../config/database");
+const { finalizeReservation, releaseReservation ,createReservationWithStock} = require("../../services/reservationService");
 
 
 async function handleWebhook(req, res) {

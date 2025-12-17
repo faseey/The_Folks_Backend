@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const {createOrder,getAllOrders,getOrderById,cancelOrder,getUserOrders} = require("../controllers/order"
+const {createOrder,getAllOrders,getOrderById,cancelOrder,getUserOrders} = require("../../controllers/user/order"
 )
 
 router.post("/create-order", createOrder);

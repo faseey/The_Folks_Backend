@@ -20,16 +20,16 @@ app.use(cors({
 
 //USER ROUTES//
 const userRoutes = require("./routes/user/user.js");
-const productRoutes = require("./routes/product");
-const cartRoutes = require("./routes/cart");
-const orderRoutes = require("./routes/order");
+const productRoutes = require("./routes/user/product");
+const cartRoutes = require("./routes/user/cart");
+const orderRoutes = require("./routes/user/order");
 //ADMINROUTES
 const adminRoutes = require("./routes/admin/adminauth.js")
 
 
 
-const paymentWebhookRouter = require("./routes/paymentWebhook");
-const {handleWebhook} = require("./controllers/payment.js");
+const paymentWebhookRouter = require("./routes/user/paymentWebhook");
+const {handleWebhook} = require("./controllers/user/payment.js");
 const { initializeCronJobs } = require("./services/cronjobs"); 
 const errorHandler = require("./middlewares/errorhandler.js")
 

@@ -1,5 +1,5 @@
 const  express = require ("express");
-const { addToCart , getCart , removeCartItem  , clearCart,getUserCart , updateCartItemQuantity , checkoutCart} =  require("../controllers/cart");
+const { addToCart , getCart , removeCartItem  , clearCart , updateCartItemQuantity , checkoutCart} =  require("../../controllers/user/cart");
 
 const router = express.Router();
 
