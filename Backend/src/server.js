@@ -57,7 +57,7 @@ app.use("/api/order", orderRoutes);
 app.use("/api/payment", paymentWebhookRouter);
 
 //ADMIN ENDPOINTS
-app.use("/api/admin" , adminRoutes);
+app.use("/api/admin" ,adminRoutes);
 
 //CRON JOB
 

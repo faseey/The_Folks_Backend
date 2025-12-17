@@ -5,10 +5,10 @@ const { adminSignout, updateAdminInfo, adminInfo, adminLogin } = require("../../
 const router = express.Router();
 //admin
 
-router.post('/admin/signin',adminLogin);
-router.get("/admin/me",adminInfo);
-router.post("/admin/me/",updateAdminInfo);
-router.post("/admin/signout/",adminSignout);
+router.post('/signin',adminLogin);
+router.get("/me",adminOnly,adminInfo);
+router.post("/me/",adminOnly,updateAdminInfo);
+router.get("/signout/",adminOnly,adminSignout);
 
 
 
