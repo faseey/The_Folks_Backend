@@ -53,8 +53,8 @@ async function adminSignout(req,res) {
     path: "/",         // same as login
 });}catch(error){
   console.log(error,"Error in signout")
+  return res.status(200).json({ message: "Logged out successfully" });
 }
-return res.status(200).json({ message: "Logged out successfully" });
 }
 
 async function adminInfo(req ,res) {

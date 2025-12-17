@@ -13,7 +13,7 @@ async function getDashboard(req, res) {
         total_amount: true,
       },
     });
-    console.log("totla revenue", totalRevenue);
+    console.log("total revenue", totalRevenue);
 
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
@@ -88,6 +88,7 @@ return res.status(200).json({
 
   } catch (error) {
     console.log(error);
+    res.status(500).json({error : "server error"})
   }
 }
 
