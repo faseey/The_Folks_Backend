@@ -1,9 +1,4 @@
 const prisma = require("../config/database");
-
-// ============================================
-// RESERVATION SERVICE (services/reservationService.js)
-// ============================================
-
 const stripe = require("../config/stripe");
 
 async function createReservationWithStock(userId, cartItems, shippingAddress) {
@@ -271,10 +266,11 @@ async function finalizeReservation(paymentIntentId) {
       }
 
       // Step 5: Mark reservation as COMPLETED
-      await tx.stockReservation.update({
+      await prisma.stockReservation.update({
         where: { id: reservation.id },
         data: { status: "COMPLETED" },
       });
+      
 
       console.log(`[FINALIZE SUCCESS] Order ${order.order_id} created, reservation ${reservation.id} completed`);
 

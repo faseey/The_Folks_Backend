@@ -1,5 +1,6 @@
 const cron = require("node-cron");
 const prisma = require("../config/database")
+const {releaseReservation} = require("../services/reservationService")
 
 
 async function processExpiredReservations() {
