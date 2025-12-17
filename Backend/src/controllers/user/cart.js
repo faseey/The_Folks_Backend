@@ -1,4 +1,4 @@
-const prisma = require("../config/database");
+const prisma = require("../../config/database");
 async function addToCart(req, res) {
   try {
     const { sku, quantity = 1 } = req.body;

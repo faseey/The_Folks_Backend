@@ -5,7 +5,7 @@ const cookieParser = require('cookie-parser')
 const prisma = require("./config/database");
 const PORT =3000;
 const app = express();
-const {checkForAuthenticationCookie} = require("./middlewares/authentication")
+const {checkForAuthenticationCookie , adminOnly} = require("./middlewares/authentication")
 
 app.use((req, res, next) => {
   console.log(`Incoming request: ${req.method} ${req.url}`);
@@ -18,11 +18,16 @@ app.use(cors({
   credentials: true,
 }));
 
-//ROUTES//
-const userRoutes = require("./routes/user");
+//USER ROUTES//
+const userRoutes = require("./routes/user/user.js");
 const productRoutes = require("./routes/product");
 const cartRoutes = require("./routes/cart");
 const orderRoutes = require("./routes/order");
+//ADMINROUTES
+const adminRoutes = require("./routes/admin/adminauth.js")
+
+
+
 const paymentWebhookRouter = require("./routes/paymentWebhook");
 const {handleWebhook} = require("./controllers/payment.js");
 const { initializeCronJobs } = require("./services/cronjobs"); 
@@ -44,12 +49,15 @@ app.use(checkForAuthenticationCookie("token"));
 console.log("here")
 
 
-//APIS
+//USER ENDPOINTS
 app.use("/api/user" , userRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/order", orderRoutes);
 app.use("/api/payment", paymentWebhookRouter);
+
+//ADMIN ENDPOINTS
+app.use("/api/admin" , adminRoutes);
 
 //CRON JOB
 

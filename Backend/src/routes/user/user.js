@@ -1,10 +1,12 @@
 const express = require("express")
-const {userSignup,userLogin,adminLogin,userSignout,userInfo,updateUserInfo ,getShippingAddresses,updateShippingAddress} = require("../controllers/user")
-
+const {userSignup,userLogin,adminLogin,userSignout,userInfo,updateUserInfo } = require("../../controllers/user/user");
+const {adminOnly} = require("../../middlewares/authentication")
 const router = express.Router();
 //admin
 
 router.post('/admin/signin',adminLogin);
+router.get("/admin/me",adminOnly,userInfo);
+router.post("/admin/me/",adminOnly,updateUserInfo);
 
 
 

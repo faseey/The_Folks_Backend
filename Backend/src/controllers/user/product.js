@@ -1,5 +1,5 @@
-const prisma = require("../config/database");
-const cloudinary = require("../config/cloudinary");
+const prisma = require("../../config/database");
+const cloudinary = require("../../config/cloudinary");
 const multer = require("multer");
 const path = require("path");
 

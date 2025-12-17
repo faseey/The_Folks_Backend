@@ -1,4 +1,4 @@
-const prisma = require("../config/database")
+const prisma = require("../../config/database")
 const { Decimal } = require("@prisma/client/runtime/library");
 async function createOrder(req, res) {
   try {
