@@ -29,6 +29,7 @@ const dashboardRoutes = require("./routes/admin/dashboard.js")
 const adminUserRoutes = require("./routes/admin/user_management.js")
 const adminOrderRoutes = require("./routes/admin/order_management.js")
 const adminCategoryRoutes = require("./routes/admin/category_management.js")
+const adminProductRoutes = require("./routes/admin/product_management.js")
 
 
 
@@ -66,6 +67,7 @@ app.use("/api/admin/dashboard" ,adminOnly,dashboardRoutes);
 app.use("/api/admin/users" ,adminOnly,adminUserRoutes);
 app.use("/api/admin/orders" ,adminOnly,adminOrderRoutes)
 app.use("/api/admin/category",adminOnly,adminCategoryRoutes)
+app.use("/api/admin/product",adminOnly,adminProductRoutes)
 
 //CRON JOB
 
