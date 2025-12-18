@@ -119,60 +119,6 @@ async function createOrder(req, res) {
   }
 }
 
-async function getAllOrders(req, res) {
-  try {
-    let { page = 1, limit = 10, status = null } = req.query;
-
-    // Validate and sanitize pagination
-    page = Math.max(parseInt(page) || 1, 1);
-    limit = Math.min(Math.max(parseInt(limit) || 10, 1), 100); // max 100 items per page
-    const skip = (page - 1) * limit;
-
-    // Build filter
-    const where = {};
-    if (status) where.status = status;
-
-    // Get total count
-    const total = await prisma.order.count({ where });
-
-    // Fetch orders
-    const orders = await prisma.order.findMany({
-      where,
-      skip,
-      take: limit,
-      select: {
-        order_id: true,
-        cart_id: true,
-        user_id: true,
-        status: true,
-        total_amount: true,
-        payment_method: true,
-        placed_at: true,
-        updated_at: true,
-        _count: { select: { items: true } },
-      },
-      orderBy: { placed_at: "desc" },
-    });
-
-    return res.json({
-      message: "Orders fetched successfully",
-      data: orders,
-      pagination: {
-        total,
-        page,
-        limit,
-        pages: Math.ceil(total / limit),
-      },
-    });
-  } catch (err) {
-    console.error("Get all orders error:", err);
-    return res.status(500).json({
-      message: "Failed to fetch orders",
-      error: err.message,
-    });
-  }
-}
-
 
 // Get specific order with all details (items + shipping)
 async function getOrderById(req, res) {
@@ -210,7 +156,6 @@ async function getOrderById(req, res) {
       data: {
         order_summary: {
           order_id: order.order_id,
-          cart_id: order.cart_id,
           status: order.status,
           subtotal: order.subtotal,
           discount_total: order.discount_total,
@@ -359,7 +304,6 @@ async function cancelOrder(req, res) {
 
 
 module.exports = { createOrder,
-  getAllOrders, 
   getOrderById, 
   cancelOrder,
   getUserOrders,

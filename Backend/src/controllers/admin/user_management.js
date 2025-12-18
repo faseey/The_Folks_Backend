@@ -46,7 +46,9 @@ async function getAllUsers(req , res) {
         by:['user_id'],
         where:{
             user_id :{in :userIds},
-            status:'pending' || 'completed' 
+            status:{
+                in: ['pending', 'completed']
+            }
         },
         _sum :{
             total_amount:true
