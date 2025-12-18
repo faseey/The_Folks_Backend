@@ -93,7 +93,6 @@ model ProductVariant {
   sku           String  @unique
   product_id    Int
   size_id       Int // FK to Size table
-  size          String
   color         String?
   stock         Int     @default(0) @db.SmallInt
   totalstock    Int
