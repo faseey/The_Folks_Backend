@@ -373,15 +373,13 @@ async function checkoutCart(req, res) {
 
     // Step 4: Fetch contact info if user exists
     let contactInfo = null;
-    if (cart.user_id) {
       contactInfo = await prisma.userProfile.findUnique({
-        where: { user_id: cart.user_id },
+        where: { profile_id: user_id },
       });
-    }
+    
     console.log("user id" , cart.user_id  ,cart.cart_id);
 
     return res.json({
-      cart_id: cart.cart_id,
       user_id: cart.user_id,
       items: formattedItems,
       total,
