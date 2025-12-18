@@ -46,10 +46,21 @@ enum Gender {
 model Category {
   category_id         Int       @id @default(autoincrement())
   name                String    @unique
-  discount_percentage Int? // nullable
+  discount_percentage Int?
+  size_group_id       Int       // Link to a size group
+  size_group          SizeGroup @relation(fields: [size_group_id], references: [size_group_id])
   products            Product[]
-  sizes               Size[] // link to allowed sizes
 }
+model SizeGroup {
+  size_group_id Int      @id @default(autoincrement())
+  name          String   @unique // "Clothing", "Shoes", "Accessories"
+  description   String?
+  sizes         Size[]
+  categories    Category[]
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+}
+
 
 model Product {
   product_id          Int              @id @default(autoincrement())
@@ -96,6 +107,7 @@ model ProductVariant {
   // size_relation Size  @relation(fields: [size_id], references: [size_id], onDelete: Restrict)
   @@unique([product_id, size_id, color])
   @@index([product_id]) // Better performance
+  @@index([size_id]) 
 }
 
 model Size {
@@ -105,15 +117,15 @@ model Size {
   sort_order    Int? // for proper ordering (1=XS, 2=S, 3=M, etc.)
   display_label String? // optional: "Medium" instead of "M"
 
-  category_id Int
-  category    Category         @relation(fields: [category_id], references: [category_id], onDelete: Cascade)
+  size_group_id Int
+  size_group    SizeGroup      @relation(fields: [size_group_id], references: [size_group_id], onDelete: Cascade)
   variants    ProductVariant[]
 
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
   // Prevents duplicate sizes within a category
-  @@unique([category_id, value])
+  @@unique([size_group_id, value])
 }
 
 model Cart {
