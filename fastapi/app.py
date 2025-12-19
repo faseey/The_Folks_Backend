@@ -1,6 +1,7 @@
 from fastapi import FastAPI , HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import text
+from fastapi.middleware.cors import CORSMiddleware
 from database import engine
 from agent import run_sql_agent
 from pydantic import BaseModel
@@ -8,6 +9,13 @@ import json
 
 
 app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # In production, replace with specific origins like ["http://localhost:3000"]
+    allow_credentials=True,
+    allow_methods=["*"],  # Allows all methods including OPTIONS
+    allow_headers=["*"],  # Allows all headers
+)
 
 class SearchQuery(BaseModel):
     query: str

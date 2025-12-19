@@ -19,9 +19,9 @@ def get_schema_for_products() -> str:
     """This tool will give product and product variants schema for fetching products"""
     return """
 AVAILABLE CATEGORIES (Only 3 exist):
-- "shirts"
-- "hoodies"
-- "pants"
+- "shirts" → uses Clothing size group (XS, S, M, L, XL, XXL)
+- "hoodies" → uses Clothing size group (XS, S, M, L, XL, XXL)
+- "pants" → uses Pants size group (28, 30, 32, 34, 36)
 
 Use these exact category names when filtering by category.
 
@@ -29,10 +29,22 @@ TABLE "Category"
 - category_id (INT, PK)
 - name (STRING, UNIQUE) - Values: 'shirts', 'hoodies', 'pants'
 - discount_percentage (INT, nullable)
+- size_group_id (INT, FK -> SizeGroup.size_group_id)
+
+TABLE "SizeGroup"
+- size_group_id (INT, PK)
+- name (STRING, UNIQUE) - Values: 'Clothing', 'Pants'
+- description (STRING, nullable)
+- created_at (DATETIME)
+- updated_at (DATETIME)
+
+Existing SizeGroups:
+  1 | Clothing | Sizes for shirts and hoodies
+  2 | Pants    | Numeric sizes for pants
 
 TABLE "Product"
 - product_id (INT, PK)
-- name (STRING) - Product name/description/color 
+- name (STRING) - Product name/description/color
 - description (STRING, nullable)
 - sku (STRING, UNIQUE)
 - price (DECIMAL)
@@ -50,43 +62,99 @@ TABLE "ProductImage"
 
 TABLE "Size"
 - size_id (INT, PK)
-- value (STRING) - e.g., "XS", "S", "M", "L", "W28_L30" , "W30_L32"
+- value (STRING) - e.g., "XS", "S", "M", "L", "28", "30", "32"
 - sort_order (INT, nullable)
 - display_label (STRING, nullable)
-- category_id (INT, FK -> Category.category_id)
+- size_group_id (INT, FK -> SizeGroup.size_group_id)
 - created_at (DATETIME)
 - updated_at (DATETIME)
+
+Existing Sizes:
+  Clothing sizes (size_group_id: 1): XS(1), S(2), M(3), L(4), XL(5), XXL(6)
+  Pants sizes (size_group_id: 2): 28(7), 30(8), 32(9), 34(10), 36(11)
 
 TABLE "ProductVariant"
 - variant_id (INT, PK)
 - sku (STRING, UNIQUE)
 - product_id (INT, FK -> Product.product_id)
 - size_id (INT, FK -> Size.size_id)
-- size (STRING) - e.g., "XS", "S", "M", "L" , "W28_L30" , "W30_L32"
+- color (STRING, nullable)
 - stock (INT, default: 0)
+- totalstock (INT)
 - reservedStock (INT, default: 0)
 
 UNIQUE CONSTRAINTS
-- "ProductVariant"(product_id, size_id, color)
-- "Size"(category_id, value)
+- ProductVariant(product_id, size_id, color)
+- Size(size_group_id, value)
 
 RELATIONSHIPS
 - One Category has many Products
-- One Category has many Sizes
+- One Category belongs to one SizeGroup
+- One SizeGroup has many Categories
+- One SizeGroup has many Sizes
 - One Product has many ProductVariants
 - One Product has many ProductImages
-- One Size belongs to one Category
+- One Size belongs to one SizeGroup
 - One ProductVariant belongs to one Product and one Size
 
 SEARCH PATTERNS:
-1.Search by product name: WHERE LOWER(p.name) LIKE LOWER('%search_term%')
-   - For skin color queries: extract only the COLOR word (beige, ivory, tan, nude, etc.), 
-     not the phrase "skin colour"
-   - Example: "skin colour " → search for '%skin%' only
-2. Search by category: JOIN "Category" c ON p.category_id = c.category_id WHERE LOWER(c.name) = LOWER('shirts') or LOWER(c.name) = LOWER('hoodies') or LOWER(c.name) = LOWER('pants')
-3. Filter by gender: WHERE p.gender = 'MEN' or p.gender = 'WOMEN'
-4. Always include images: LEFT JOIN "ProductImage" pi ON p.product_id = pi.product_id
-5. Select columns: p.sku, p.name, p.price, pi.url AS image_url
+
+1. Search by product name:
+   WHERE LOWER(p.name) LIKE LOWER('%search_term%')
+   - For skin color queries: extract only the COLOR word (beige, ivory, tan, nude, etc.), not the phrase "skin colour"
+   - Example: "skin colour" → search for '%beige%' or '%nude%' only
+
+2. Search by category:
+   JOIN "Category" c ON p.category_id = c.category_id
+   WHERE LOWER(c.name) IN ('shirts', 'hoodies', 'pants')
+
+3. Filter by gender:
+   WHERE p.gender = 'MEN' OR p.gender = 'WOMEN'
+
+4. Filter by size:
+   JOIN "ProductVariant" pv ON p.product_id = pv.product_id
+   JOIN "Size" s ON pv.size_id = s.size_id
+   WHERE s.value = 'M'  -- or '30' for pants
+
+5. Get sizes for a category:
+   SELECT s.* FROM "Size" s
+   JOIN "SizeGroup" sg ON s.size_group_id = sg.size_group_id
+   JOIN "Category" c ON c.size_group_id = sg.size_group_id
+   WHERE c.name = 'shirts'  -- returns: XS, S, M, L, XL, XXL
+
+6. Always include images:
+   LEFT JOIN "ProductImage" pi ON p.product_id = pi.product_id
+
+7. Recommended SELECT columns:
+   SELECT 
+     p.sku, 
+     p.name, 
+     p.price,
+     p.gender,
+     c.name AS category_name,
+     pi.url AS image_url
+   FROM "Product" p
+   JOIN "Category" c ON p.category_id = c.category_id
+   LEFT JOIN "ProductImage" pi ON p.product_id = pi.product_id
+
+EXAMPLE QUERY: Get all men's shirts with available sizes
+SELECT 
+  p.product_id,
+  p.name,
+  p.price,
+  c.name AS category,
+  s.value AS size,
+  pv.stock,
+  pi.url AS image_url
+FROM "Product" p
+JOIN "Category" c ON p.category_id = c.category_id
+JOIN "ProductVariant" pv ON p.product_id = pv.product_id
+JOIN "Size" s ON pv.size_id = s.size_id
+LEFT JOIN "ProductImage" pi ON p.product_id = pi.product_id
+WHERE c.name = 'shirts' 
+  AND p.gender = 'MEN'
+  AND pv.stock > 0
+ORDER BY s.sort_order;
 """
 FORBIDDEN_KEYWORDS = {
     "insert", "update", "delete", "drop", "alter",
