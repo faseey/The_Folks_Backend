@@ -45,7 +45,6 @@ app.post(
   handleWebhook
 );
 
-
 //MIDDLEWARES//
 app.use(express.json());
 app.use(express.urlencoded({ extended: true })); 

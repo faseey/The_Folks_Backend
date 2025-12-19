@@ -58,6 +58,7 @@ async function userSignup(req, res) {
   }
 }
 async function userLogin(req, res) {
+  console.log("req" , req.body)
   try {
     const { email, password } = req.body;
 

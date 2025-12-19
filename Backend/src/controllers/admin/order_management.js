@@ -110,14 +110,15 @@ async function getOrderById(req, res) {
 }
 async function updateStatus(req, res) {
   try {
-    const { status, order_id } = req.body;
+    const { status, order_id } = req.params;
     const user = req.user.role;
     if (req.user.role !== "admin") {
       return res
         .status(403)
         .json({ message: "You do not have access to update the status" });
     }
-    const existingOrder = await prisma.order.findUnique({ where: { order_id } });
+    const orderId = parseInt(order_id)
+    const existingOrder = await prisma.order.findUnique({ where: { order_id:orderId } });
 if (!existingOrder) {
   return res.status(404).json({ message: "Order not found" });
 }
@@ -127,7 +128,7 @@ if (!existingOrder) {
       return res.status(400).json({ message: "Invalid status" });
     }
     const updatedOrder = await prisma.order.update({
-      where: { order_id },
+      where: {order_id: orderId },
       data: { status },
     });
 

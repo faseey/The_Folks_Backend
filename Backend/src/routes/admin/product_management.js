@@ -1,9 +1,11 @@
 const express = require("express")
 const router = express.Router();
-const {addProduct} = require("../../controllers/admin/product_management")
+const upload = require("../../middlewares/upload")
+const {addProduct ,getAllProducts} = require("../../controllers/admin/product_management")
 
 
-router.post('/create-product ', addProduct)
+router.post('/create-product',upload.single("images"), addProduct)
+router.get('/', getAllProducts)
 
 
 
