@@ -6,11 +6,10 @@ const prisma = require("./config/database");
 const PORT = process.env.PORT || 3000;
 const app = express();
 const {checkForAuthenticationCookie , adminOnly} = require("./middlewares/authentication")
+const swaggerUi = require('swagger-ui-express')
+const swaggerDocument = require('./swagger-output.json')
 
-app.use((req, res, next) => {
-  console.log(`Incoming request: ${req.method} ${req.url}`);
-  next();
-});
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
 //cors
 app.use(cors({

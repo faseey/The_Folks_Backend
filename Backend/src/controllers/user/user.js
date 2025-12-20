@@ -131,6 +131,7 @@ async function userInfo(req ,res) {
       }
     }
   );
+  console.log(user.userProfile)
   if(!user){
     return res.status(404).json({message:"user not found"})
   }
@@ -147,7 +148,7 @@ async function userInfo(req ,res) {
 
 }catch(error){
     console.log(error);
-    res.status(500).json({error:"Server error"})
+    return res.status(500).json({error:"Server error"})
   } 
 }
 async function updateUserInfo(req, res) {

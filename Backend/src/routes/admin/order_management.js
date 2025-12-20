@@ -5,6 +5,6 @@ const {getAllOrders,getOrderById, updateStatus} = require("../../controllers/adm
 
 router.get("/all", getAllOrders);
 router.get("/:order_id", getOrderById);
-router.put("/:order_id/:status", updateStatus);
+router.patch("/:order_id/:status", updateStatus);
 
 module.exports = router;
