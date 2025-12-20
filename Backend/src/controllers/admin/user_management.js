@@ -7,9 +7,9 @@ async function getAllUsers(req , res) {
             // Get total count
     const total = await prisma.user.count({  });
     console.log(total,"total users");
-        let {limit =10 , page =1} = req.query;
+    let {limit =50 , page =1} = req.query;
     page = Math.max(parseInt(page) || 1, 1);
-    limit = Math.min(Math.max(parseInt(limit) || 10, 1), 10); // max 100 items per page
+    limit = Math.min(Math.max(parseInt(limit) || 10, 1), 50); 
     const skip = (page - 1) * limit;
 
     const allUsers = await prisma.user.findMany({

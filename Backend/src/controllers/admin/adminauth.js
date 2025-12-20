@@ -45,13 +45,16 @@ async function adminLogin(req, res) {
   }
 }
 async function adminSignout(req,res) {
+  console.log("here in admin signout")
   try{
   res.clearCookie("token", {
     httpOnly: true,
     secure: true,      // same as login
     sameSite: "lax",   // same as login
     path: "/",         // same as login
-});}catch(error){
+});
+return res.status(200).json({message :"user has been signout"})
+}catch(error){
   console.log(error,"Error in signout")
   return res.status(200).json({ message: "Logged out successfully" });
 }

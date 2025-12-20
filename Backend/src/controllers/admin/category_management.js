@@ -18,7 +18,7 @@ async function updateDiscount(req, res) {
   try {
     const { category_id, discount_percentage } = req.body;
     if (!category_id || !discount_percentage) {
-      return res.status(400).json({ error: "category id is missing" });
+      return res.status(400).json({ error: "category  or discount % is missing" });
     }
     const existing = await prisma.category.findUnique({
       where: { category_id },
@@ -38,8 +38,17 @@ async function updateDiscount(req, res) {
         discount_percentage,
       },
     });
+    await prisma.Product.updateMany({
+      where:{
+          category_id:category_id  
+      },
+      data:{
+        discount_percentage
+      }
+      
+    })
     return res.status(200).json({
-      category,
+      "Category discount is uptaded and appleid to products ":category
     });
   } catch (error) {
     console.log(error, "error in updating discount");

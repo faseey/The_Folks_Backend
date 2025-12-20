@@ -11,7 +11,8 @@
   "keywords": [],
   "description": "",
   "devDependencies": {
-    "prisma": "^6.19.0"
+    "prisma": "^6.19.0",
+    "swagger-autogen": "^2.23.7"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
