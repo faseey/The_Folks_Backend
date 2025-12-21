@@ -146,7 +146,11 @@ async function addProduct(req, res) {
         images: uploadedImages,
         variantsCreated: createdVariants.count,
       };
-    });
+    }
+  ,
+          {
+        timeout: 30000, // 30 seconds in milliseconds
+      });
 
     return res.status(201).json({
       message: "Product created successfully with variants",
@@ -177,12 +181,11 @@ async function addProduct(req, res) {
   }
 }
 
-
 async function addVariantsToProduct(req, res) {
   try {
-    const { product_id } = req.params;
-    const { variants } = req.body;
-
+    const { product_id, variants } = req.body;
+    console.log(variants, variants);
+    
     // Validate product_id
     if (!product_id) {
       return res.status(400).json({ 
@@ -239,12 +242,18 @@ async function addVariantsToProduct(req, res) {
 
       // Create a Set of existing variant combinations for quick lookup
       const existingCombinations = new Set(
-        existingVariants.map(v => `${v.size_id}-${v.color.toLowerCase()}`)
+        existingVariants
+          .filter(v => v.color)
+          .map(v => `${v.size_id}-${v.color.toLowerCase()}`)
       );
 
-      // Check if any new variant already exists
+      // Check if any new variant already exists for this product
       const duplicates = [];
       for (const variant of variants) {
+        if (!variant.color) {
+          throw new Error("MISSING_COLOR");
+        }
+        
         const combination = `${variant.size_id}-${variant.color.toLowerCase()}`;
         if (existingCombinations.has(combination)) {
           duplicates.push({ 
@@ -258,7 +267,7 @@ async function addVariantsToProduct(req, res) {
         throw new Error(`DUPLICATE_VARIANTS:${JSON.stringify(duplicates)}`);
       }
 
-      // Step 3: Create new variants with proper SKU generation
+      // Step 3: Create new variants with proper SKU generation and GLOBAL SKU check
       const variantDataPromises = variants.map(async (variant) => {
         const stock = parseInt(variant.stock);
         
@@ -271,7 +280,23 @@ async function addVariantsToProduct(req, res) {
           throw new Error(`Invalid size_id: ${variant.size_id}`);
         }
 
-        const variantSku = `${product.sku}-${variant.color.toUpperCase()}-${sizeData.name}`;
+        const variantSku = `${product.sku}-${variant.color.toUpperCase()}-${sizeData.value}`;
+
+        // ✅ NEW: Check if this SKU already exists GLOBALLY in the database
+        const existingSku = await tx.productVariant.findUnique({
+          where: { sku: variantSku },
+          select: { 
+            sku: true, 
+            product_id: true,
+            product: {
+              select: { name: true }
+            }
+          },
+        });
+
+        if (existingSku) {
+          throw new Error(`SKU_EXISTS:${variantSku}:${existingSku.product.name}`);
+        }
 
         return {
           sku: variantSku,
@@ -308,6 +333,8 @@ async function addVariantsToProduct(req, res) {
         variantsAdded: createdVariants.count,
         variants: newVariants,
       };
+    }, {
+      timeout: 30000,
     });
 
     return res.status(201).json({
@@ -326,12 +353,30 @@ async function addVariantsToProduct(req, res) {
       });
     }
 
+    if (error.message === "MISSING_COLOR") {
+      return res.status(400).json({
+        message: "Variant color is required",
+        error: "All variants must have a color value"
+      });
+    }
+
     if (error.message.startsWith("DUPLICATE_VARIANTS:")) {
       const duplicates = JSON.parse(error.message.split(":")[1]);
       return res.status(409).json({
         message: "Duplicate variant combinations detected",
-        error: "Some variants with the same size and color already exist",
+        error: "Some variants with the same size and color already exist for this product",
         duplicates,
+      });
+    }
+
+    if (error.message.startsWith("SKU_EXISTS:")) {
+      const parts = error.message.split(":");
+      const sku = parts[1];
+      const productName = parts[2];
+      return res.status(409).json({
+        message: "SKU already exists",
+        error: `A variant with SKU '${sku}' already exists in product: '${productName}'`,
+        sku: sku,
       });
     }
 
@@ -346,7 +391,7 @@ async function addVariantsToProduct(req, res) {
     if (error.code === "P2002") {
       return res.status(409).json({
         message: "Duplicate entry detected",
-        error: "Variant SKU already exists",
+        error: "Variant SKU already exists (this shouldn't happen if validation passed)",
       });
     }
 
@@ -426,9 +471,9 @@ async function updateProduct(req, res) {
 
 async function updateProductVariant(req, res) {
   try {
-    const { variant_id } = req.params;
+    const { id } = req.params;
     const { size_id, color, stock } = req.body;
-    const variantId = parseInt(variant_id);
+    const variantId = parseInt(id);
 
     const variant = await prisma.productVariant.findUnique({
       where: { variant_id: variantId },
@@ -454,14 +499,27 @@ async function updateProductVariant(req, res) {
 
     const updateData = {};
 
-    // Stock can ALWAYS change (but totalstock never changes)
+    // Stock management logic
     if (stock !== undefined) {
       const newStock = parseInt(stock);
+      
+      // Validate stock is non-negative
       if (newStock < 0) {
-        return res.status(400).json({ message: "Stock cannot be negative" });
+        return res.status(400).json({ 
+          message: "Stock cannot be negative" 
+        });
       }
+
+      const currentStock = variant.stock;
+      const stockDifference = newStock - currentStock;
+      
+      // If stock increased, increment totalstock by the same amount
+      if (stockDifference > 0) {
+        updateData.totalstock = variant.totalstock + stockDifference;
+      }
+      // If stock decreased or stayed same, totalstock doesn't change
+      
       updateData.stock = newStock;
-      // totalstock is NOT updated - it's the historical initial value
     }
 
     // Identity fields
@@ -486,7 +544,7 @@ async function updateProductVariant(req, res) {
         return res.status(400).json({ message: "Invalid size_id" });
       }
 
-      updateData.sku = `${variant.product.sku}-${finalColor.toUpperCase()}-${sizeData.name}`;
+      updateData.sku = `${variant.product.sku}-${finalColor.toUpperCase()}-${sizeData.value}`;
     }
 
     // Check if there's anything to update
