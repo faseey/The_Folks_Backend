@@ -306,7 +306,11 @@ async function checkoutCart(req, res) {
       where: { cart_id :user_id},
       include: {
         items: {
-          include: { product: true },
+          include: { product:{
+            include:{
+              images:true
+            }
+          } },
         },
       },
     });
@@ -362,6 +366,7 @@ async function checkoutCart(req, res) {
         variant_id: stockMap[item.sku].variant_id,
         quantity: item.quantity,
         sku: item.sku,
+        image: item.product.images[0]?.url || null,
         base_price: basePrice,
         discount_percentage: discountPercentage,
         discounted_price: discountedPrice,

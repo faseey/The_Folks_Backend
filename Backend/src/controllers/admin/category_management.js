@@ -48,7 +48,7 @@ async function updateDiscount(req, res) {
       
     })
     return res.status(200).json({
-      "Category discount is uptaded and appleid to products ":category
+      "Category discount is uptaded and applied to products ":category
     });
   } catch (error) {
     console.log(error, "error in updating discount");
@@ -83,6 +83,15 @@ async function updateSizeGroup(req, res) {
         size_group_id,
       },
     });
+        await prisma.Product.updateMany({
+      where:{
+          category_id:category_id  
+      },
+      data:{
+        size_group_id
+      }
+      
+    })
     return res.status(200).json({
       category,
     });
