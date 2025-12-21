@@ -1,24 +1,20 @@
 const prisma = require("../../config/database");
 const cloudinary = require("../../config/cloudinary");
 
-
 async function addProduct(req, res) {
   console.log("Body:", req.body);
-console.log("File:", req.file);
-console.log("Files:", req.files);
-console.log("All keys in req:", Object.keys(req));
-  console.log("Creating product", req.body);
-  console.log("File received:", req.file); // Changed from req.files
+  console.log("Files:", req.files);
+  console.log("All keys in req:", Object.keys(req));
 
   try {
     // Parse variants from string to JSON (required for multipart/form-data)
     let variants;
     try {
-      variants = typeof req.body.variants === 'string' 
-        ? JSON.parse(req.body.variants) 
+      variants = typeof req.body.variants === 'string'
+        ? JSON.parse(req.body.variants)
         : req.body.variants;
     } catch (parseError) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         message: "Invalid variants format",
         error: "Variants must be a valid JSON array"
       });
@@ -42,8 +38,8 @@ console.log("All keys in req:", Object.keys(req));
 
     // Validate variants
     if (!variants || !Array.isArray(variants) || variants.length === 0) {
-      return res.status(400).json({ 
-        message: "At least one product variant is required" 
+      return res.status(400).json({
+        message: "At least one product variant is required"
       });
     }
 
@@ -51,29 +47,28 @@ console.log("All keys in req:", Object.keys(req));
     for (let i = 0; i < variants.length; i++) {
       const variant = variants[i];
       if (!variant.size_id || !variant.color || variant.stock === undefined) {
-        return res.status(400).json({ 
-          message: `Variant at index ${i} is missing required fields (size_id, color, stock)` 
+        return res.status(400).json({
+          message: `Variant at index ${i} is missing required fields (size_id, color, stock)`
         });
       }
-      
-      // Validate stock is a positive number
+
       if (parseInt(variant.stock) < 0) {
-        return res.status(400).json({ 
-          message: `Variant at index ${i} has invalid stock value` 
+        return res.status(400).json({
+          message: `Variant at index ${i} has invalid stock value`
         });
       }
     }
 
-    // Validate image (single file)
-    if (!req.file) {
-      return res.status(400).json({ 
-        message: "At least one image is required" 
+    // Validate images
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({
+        message: "At least one image is required"
       });
     }
 
     // Start transaction
     const result = await prisma.$transaction(async (tx) => {
-      // Step 1: Create product entry
+      // Step 1: Create product
       const product = await tx.product.create({
         data: {
           name,
@@ -89,24 +84,27 @@ console.log("All keys in req:", Object.keys(req));
         },
       });
 
-      // Step 2: Upload single image to Cloudinary
-      const uploadResult = await new Promise((resolve, reject) => {
-        const stream = cloudinary.uploader.upload_stream(
-          { folder: "products" },
-          (error, result) => {
-            if (error) reject(error);
-            else resolve(result);
-          }
-        );
-        stream.end(req.file.buffer); // Use req.file instead of req.files
-      });
+      // Step 2: Upload all images to Cloudinary
+      const uploadedImages = [];
+      for (const file of req.files) {
+        const uploadResult = await new Promise((resolve, reject) => {
+          const stream = cloudinary.uploader.upload_stream(
+            { folder: "products" },
+            (error, result) => {
+              if (error) reject(error);
+              else resolve(result);
+            }
+          );
+          stream.end(file.buffer);
+        });
 
-      const uploadedImages = [{
-        product_id: product.product_id,
-        url: uploadResult.secure_url,
-      }];
+        uploadedImages.push({
+          product_id: product.product_id,
+          url: uploadResult.secure_url,
+        });
+      }
 
-      // Step 3: Save image URL in DB
+      // Step 3: Save images in DB
       await tx.productImage.createMany({
         data: uploadedImages,
       });
@@ -114,8 +112,6 @@ console.log("All keys in req:", Object.keys(req));
       // Step 4: Create product variants
       const variantData = variants.map((variant) => {
         const stock = parseInt(variant.stock);
-        
-        // Generate variant SKU: {productSKU}-{color}-{sizeId}
         const variantSku = `${sku}-${variant.color.toUpperCase()}-${variant.size_id}`;
 
         return {
@@ -133,7 +129,6 @@ console.log("All keys in req:", Object.keys(req));
         data: variantData,
       });
 
-      // Return the complete data
       return {
         product,
         images: uploadedImages,
@@ -149,7 +144,6 @@ console.log("All keys in req:", Object.keys(req));
   } catch (error) {
     console.error("Error creating product:", error);
 
-    // Handle specific Prisma errors
     if (error.code === "P2002") {
       return res.status(409).json({
         message: "Duplicate entry detected",
@@ -170,6 +164,7 @@ console.log("All keys in req:", Object.keys(req));
     });
   }
 }
+
 
 async function addVariantsToProduct(req, res) {
   try {

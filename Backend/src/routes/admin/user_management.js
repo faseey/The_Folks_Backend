@@ -1,9 +1,10 @@
 const express = require("express");
 const router = express.Router();
-const {getAllUsers} = require("../../controllers/admin/user_management")
+const {getAllUsers, getUserById} = require("../../controllers/admin/user_management")
 
 
 
 router.get('/all' ,getAllUsers);
+router.get('/:user_id' ,getUserById);
 
 module.exports = router

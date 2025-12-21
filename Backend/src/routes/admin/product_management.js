@@ -4,7 +4,7 @@ const upload = require("../../middlewares/upload")
 const {addProduct ,getAllProducts} = require("../../controllers/admin/product_management")
 
 
-router.post('/add',upload.single("images"), addProduct)
+router.post('/add',upload.array("images",5), addProduct)
 router.get('/', getAllProducts)
 
 
