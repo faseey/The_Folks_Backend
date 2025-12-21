@@ -74,10 +74,110 @@ async function getProductsByCategory(req, res) {
     res.status(500).json({ error: "Something went wrong" });
   }
 }
+async function getDiscountedProducts(req, res) {
+  try {
+    const { 
+      page = 1, 
+      limit = 50, 
+      minDiscount = 0,
+      gender,
+      category 
+    } = req.query;
+
+    // Calculate pagination
+    const pageNumber = parseInt(page);
+    const limitNumber = parseInt(limit);
+    const minDiscountNumber = parseInt(minDiscount);
+    const skip = (pageNumber - 1) * limitNumber;
+
+    // Build where clause
+    const where = {
+      discount_percentage: {
+        not: null,
+        gte: minDiscountNumber > 0 ? minDiscountNumber : 1,
+      },
+    };
+
+    // Add gender filter if provided
+    if (gender) {
+      const validGenders = ['men', 'women'];
+      if (!validGenders.includes(gender.toLowerCase())) {
+        return res.status(400).json({
+          message: "Invalid gender value",
+          error: "Gender must be one of: male, female, unisex"
+        });
+      }
+      where.gender = gender
+    }
+
+    // Add category filter if provided
+    if (category) {
+      const categoryData = await prisma.category.findUnique({
+        where: { name: category },
+      });
+
+      if (!categoryData) {
+        return res.status(404).json({ 
+          message: "Category not found",
+          error: `No category found with name: ${category}`
+        });
+      }
+
+      where.category_id = categoryData.category_id;
+    }
+
+    // Fetch products
+    const [products, totalCount] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        include: {
+          images: true,
+          category: true,
+        },
+        skip,
+        take: limitNumber,
+        orderBy: {
+          discount_percentage: 'desc',
+        },
+      }),
+      prisma.product.count({ where }),
+    ]);
+
+    // Calculate pagination metadata
+    const totalPages = Math.ceil(totalCount / limitNumber);
+    const hasNextPage = pageNumber < totalPages;
+    const hasPrevPage = pageNumber > 1;
+
+    return res.json({
+      message: "Discounted products retrieved successfully",
+      filters: {
+        minDiscount: minDiscountNumber,
+        gender: gender || null,
+        category: category || null,
+      },
+      pagination: {
+        currentPage: pageNumber,
+        totalPages,
+        totalProducts: totalCount,
+        productsPerPage: limitNumber,
+        hasNextPage,
+        hasPrevPage,
+      },
+      products,
+    });
+  } catch (error) {
+    console.error("Error fetching discounted products:", error);
+    return res.status(500).json({
+      message: "Server error",
+      error: error.message,
+    });
+  }
+}
 
 module.exports = {
   getAllProducts,
   getProductById,
   getProductsByGender,
   getProductsByCategory,
+  getDiscountedProducts
 };
