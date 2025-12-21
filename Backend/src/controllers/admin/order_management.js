@@ -111,12 +111,6 @@ async function getOrderById(req, res) {
 async function updateStatus(req, res) {
   try {
     const { status, order_id } = req.params;
-    const user = req.user.role;
-    if (req.user.role !== "admin") {
-      return res
-        .status(403)
-        .json({ message: "You do not have access to update the status" });
-    }
     const orderId = parseInt(order_id)
     const existingOrder = await prisma.order.findUnique({ where: { order_id:orderId } });
 if (!existingOrder) {

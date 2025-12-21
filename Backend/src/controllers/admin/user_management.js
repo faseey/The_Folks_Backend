@@ -72,9 +72,7 @@ async function getAllUsers(req, res) {
 }
 
 async function getUserById(req, res) {
-  console.log("her in get user by id");
   try {
-    console.log("here");
     let user_id = parseInt(req.params.user_id, 10);
     if (isNaN(user_id)) {
       return res.status(400).json({ message: "Invalid User" });

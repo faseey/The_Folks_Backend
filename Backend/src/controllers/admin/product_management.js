@@ -109,10 +109,20 @@ async function addProduct(req, res) {
         data: uploadedImages,
       });
 
-      // Step 4: Create product variants
-      const variantData = variants.map((variant) => {
+      // Step 4: Create product variants with proper SKU generation
+      const variantDataPromises = variants.map(async (variant) => {
         const stock = parseInt(variant.stock);
-        const variantSku = `${sku}-${variant.color.toUpperCase()}-${variant.size_id}`;
+        
+        // Fetch size name for consistent SKU generation
+        const sizeData = await tx.size.findUnique({
+          where: { size_id: parseInt(variant.size_id) },
+        });
+
+        if (!sizeData) {
+          throw new Error(`Invalid size_id: ${variant.size_id}`);
+        }
+
+        const variantSku = `${sku}-${variant.color.toUpperCase()}-${sizeData.name}`;
 
         return {
           sku: variantSku,
@@ -124,6 +134,8 @@ async function addProduct(req, res) {
           reservedStock: 0,
         };
       });
+
+      const variantData = await Promise.all(variantDataPromises);
 
       const createdVariants = await tx.productVariant.createMany({
         data: variantData,
@@ -168,7 +180,7 @@ async function addProduct(req, res) {
 
 async function addVariantsToProduct(req, res) {
   try {
-    const { product_id } = req.params; // or req.body
+    const { product_id } = req.params;
     const { variants } = req.body;
 
     // Validate product_id
@@ -246,12 +258,20 @@ async function addVariantsToProduct(req, res) {
         throw new Error(`DUPLICATE_VARIANTS:${JSON.stringify(duplicates)}`);
       }
 
-      // Step 3: Create new variants
-      const variantData = variants.map((variant) => {
+      // Step 3: Create new variants with proper SKU generation
+      const variantDataPromises = variants.map(async (variant) => {
         const stock = parseInt(variant.stock);
         
-        // Generate variant SKU: {productSKU}-{color}-{sizeId}
-        const variantSku = `${product.sku}-${variant.color.toUpperCase()}-${variant.size_id}`;
+        // Fetch size name for consistent SKU generation
+        const sizeData = await tx.size.findUnique({
+          where: { size_id: parseInt(variant.size_id) },
+        });
+
+        if (!sizeData) {
+          throw new Error(`Invalid size_id: ${variant.size_id}`);
+        }
+
+        const variantSku = `${product.sku}-${variant.color.toUpperCase()}-${sizeData.name}`;
 
         return {
           sku: variantSku,
@@ -263,6 +283,8 @@ async function addVariantsToProduct(req, res) {
           reservedStock: 0,
         };
       });
+
+      const variantData = await Promise.all(variantDataPromises);
 
       const createdVariants = await tx.productVariant.createMany({
         data: variantData,
@@ -313,6 +335,13 @@ async function addVariantsToProduct(req, res) {
       });
     }
 
+    if (error.message.startsWith("Invalid size_id:")) {
+      return res.status(400).json({
+        message: "Invalid size ID",
+        error: error.message,
+      });
+    }
+
     // Handle Prisma errors
     if (error.code === "P2002") {
       return res.status(409).json({
@@ -335,83 +364,59 @@ async function addVariantsToProduct(req, res) {
   }
 }
 
-// Update Product
 async function updateProduct(req, res) {
   try {
     const { id } = req.params;
-    const {
-      name,
-      description,
-      sku,
-      price,
-      discount_percentage,
-      gender,
-      category_id,
-      is_new_arrival,
-    } = req.body;
+    const { name, description, sku } = req.body;
+    const productId = parseInt(id);
 
-    // Check if product exists
-    const existingProduct = await prisma.product.findUnique({
-      where: { product_id: parseInt(id) },
+    const product = await prisma.product.findUnique({
+      where: { product_id: productId },
     });
 
-    if (!existingProduct) {
-      return res.status(404).json({ 
-        message: "Product not found" 
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+
+    const updateData = {};
+
+    // Always allowed
+    if (name !== undefined) updateData.name = name;
+    if (description !== undefined) updateData.description = description;
+
+    // SKU change rules
+    if (sku !== undefined) {
+      const orderExists = await prisma.orderItem.findFirst({
+        where: { product_id: productId },
+        select: { order_item_id: true },
+      });
+
+      if (orderExists) {
+        return res.status(400).json({
+          message: "SKU cannot be changed after orders exist",
+        });
+      }
+      updateData.sku = sku;
+    }
+
+    // Check if there's anything to update
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({
+        message: "No valid fields to update",
       });
     }
 
-    // Build update data object (only include provided fields)
-    const updateData = {};
-    if (name !== undefined) updateData.name = name;
-    if (description !== undefined) updateData.description = description;
-    if (sku !== undefined) updateData.sku = sku;
-    if (price !== undefined) updateData.price = parseFloat(price);
-    if (discount_percentage !== undefined) {
-      updateData.discount_percentage = discount_percentage ? parseInt(discount_percentage) : null;
-    }
-    if (gender !== undefined) updateData.gender = gender;
-    if (category_id !== undefined) updateData.category_id = parseInt(category_id);
-    if (is_new_arrival !== undefined) {
-      updateData.is_new_arrival = is_new_arrival === "true" || is_new_arrival === true;
-    }
-
     const updatedProduct = await prisma.product.update({
-      where: { product_id: parseInt(id) },
+      where: { product_id: productId },
       data: updateData,
-      include: {
-        category: true,
-        images: true,
-        productVariants: {
-          include: {
-            size_relation: true,
-          },
-        },
-      },
     });
 
     return res.json({
       message: "Product updated successfully",
       product: updatedProduct,
     });
-
   } catch (error) {
-    console.error("Error updating product:", error);
-
-    if (error.code === "P2002") {
-      return res.status(409).json({
-        message: "Duplicate entry",
-        error: "SKU already exists",
-      });
-    }
-
-    if (error.code === "P2003") {
-      return res.status(400).json({
-        message: "Invalid reference",
-        error: "Category ID does not exist",
-      });
-    }
-
+    console.error(error);
     return res.status(500).json({
       message: "Server error",
       error: error.message,
@@ -419,7 +424,96 @@ async function updateProduct(req, res) {
   }
 }
 
-// Delete Product
+async function updateProductVariant(req, res) {
+  try {
+    const { variant_id } = req.params;
+    const { size_id, color, stock } = req.body;
+    const variantId = parseInt(variant_id);
+
+    const variant = await prisma.productVariant.findUnique({
+      where: { variant_id: variantId },
+      include: { product: true },
+    });
+
+    if (!variant) {
+      return res.status(404).json({ message: "Variant not found" });
+    }
+
+    // Check if this variant was ordered
+    const orderExists = await prisma.orderItem.findFirst({
+      where: { variant_id: variantId },
+      select: { order_item_id: true },
+    });
+
+    // Identity fields check (must be done before building updateData)
+    if ((size_id !== undefined || color !== undefined) && orderExists) {
+      return res.status(400).json({
+        message: "Variant size/color cannot be changed after orders exist",
+      });
+    }
+
+    const updateData = {};
+
+    // Stock can ALWAYS change (but totalstock never changes)
+    if (stock !== undefined) {
+      const newStock = parseInt(stock);
+      if (newStock < 0) {
+        return res.status(400).json({ message: "Stock cannot be negative" });
+      }
+      updateData.stock = newStock;
+      // totalstock is NOT updated - it's the historical initial value
+    }
+
+    // Identity fields
+    if (size_id !== undefined) {
+      updateData.size_id = parseInt(size_id);
+    }
+    if (color !== undefined) {
+      updateData.color = color;
+    }
+
+    // Regenerate SKU only if identity changes
+    if (size_id !== undefined || color !== undefined) {
+      const finalSizeId = size_id ?? variant.size_id;
+      const finalColor = color ?? variant.color;
+      
+      // Fetch the size name for SKU generation
+      const sizeData = await prisma.size.findUnique({
+        where: { size_id: finalSizeId },
+      });
+
+      if (!sizeData) {
+        return res.status(400).json({ message: "Invalid size_id" });
+      }
+
+      updateData.sku = `${variant.product.sku}-${finalColor.toUpperCase()}-${sizeData.name}`;
+    }
+
+    // Check if there's anything to update
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({
+        message: "No valid fields to update",
+      });
+    }
+
+    const updatedVariant = await prisma.productVariant.update({
+      where: { variant_id: variantId },
+      data: updateData,
+    });
+
+    return res.json({
+      message: "Variant updated successfully",
+      variant: updatedVariant,
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({
+      message: "Server error",
+      error: error.message,
+    });
+  }
+}
+
 async function deleteProduct(req, res) {
   try {
     const { id } = req.params;
@@ -473,102 +567,6 @@ async function deleteProduct(req, res) {
   }
 }
 
-// ==================== VARIANT CONTROLLERS ====================
-
-// Update Product Variant
-async function updateProductVariant(req, res) {
-  try {
-    const { variant_id } = req.params;
-    const { size_id, color, stock } = req.body;
-
-    // Check if variant exists
-    const existingVariant = await prisma.productVariant.findUnique({
-      where: { variant_id: parseInt(variant_id) },
-      include: {
-        product: true,
-      },
-    });
-
-    if (!existingVariant) {
-      return res.status(404).json({ 
-        message: "Variant not found" 
-      });
-    }
-
-    // Build update data
-    const updateData = {};
-    
-    if (size_id !== undefined) {
-      updateData.size_id = parseInt(size_id);
-    }
-    
-    if (color !== undefined) {
-      updateData.color = color;
-    }
-    
-    if (stock !== undefined) {
-      const newStock = parseInt(stock);
-      if (newStock < 0) {
-        return res.status(400).json({
-          message: "Invalid stock value",
-          error: "Stock cannot be negative",
-        });
-      }
-      
-      // Calculate the difference to adjust totalstock
-      const stockDifference = newStock - existingVariant.stock;
-      
-      updateData.stock = newStock;
-      updateData.totalstock = existingVariant.totalstock + stockDifference;
-    }
-
-    // If size_id or color changed, regenerate SKU
-    if (size_id !== undefined || color !== undefined) {
-      const newSizeId = size_id !== undefined ? parseInt(size_id) : existingVariant.size_id;
-      const newColor = color !== undefined ? color : existingVariant.color;
-      
-      updateData.sku = `${existingVariant.product.sku}-${newColor.toUpperCase()}-${newSizeId}`;
-    }
-
-    const updatedVariant = await prisma.productVariant.update({
-      where: { variant_id: parseInt(variant_id) },
-      data: updateData,
-      include: {
-        product: true,
-        size_relation: true,
-      },
-    });
-
-    return res.json({
-      message: "Variant updated successfully",
-      variant: updatedVariant,
-    });
-
-  } catch (error) {
-    console.error("Error updating variant:", error);
-
-    if (error.code === "P2002") {
-      return res.status(409).json({
-        message: "Duplicate entry",
-        error: "Variant with this combination already exists",
-      });
-    }
-
-    if (error.code === "P2003") {
-      return res.status(400).json({
-        message: "Invalid reference",
-        error: "Size ID does not exist",
-      });
-    }
-
-    return res.status(500).json({
-      message: "Server error",
-      error: error.message,
-    });
-  }
-}
-
-// Delete Product Variant
 async function deleteProductVariant(req, res) {
   try {
     const { variant_id } = req.params;
@@ -631,131 +629,106 @@ async function deleteProductVariant(req, res) {
     });
   }
 }
-
-// Get All Variants for a Product
-async function getProductVariants(req, res) {
+async function getProducts(req, res) {
   try {
-    const { product_id } = req.params;
+    const { category, gender, page = 1, limit = 50 } = req.query;
 
-    // Check if product exists
-    const product = await prisma.product.findUnique({
-      where: { product_id: parseInt(product_id) },
-    });
+    // Build the where clause dynamically
+    const where = {};
 
-    if (!product) {
-      return res.status(404).json({ 
-        message: "Product not found" 
-      });
+    // Add gender filter if provided
+    if (gender) {
+      // Validate gender value
+      const validGenders = ['MEN', 'WOMEN',];
+      if (!validGenders.includes(gender.toLowerCase())) {
+        return res.status(400).json({
+          message: "Invalid gender value",
+          error: "Gender must be one of: male, female, unisex"
+        });
+      }
+      where.gender = gender.toLowerCase();
     }
 
-    const variants = await prisma.productVariant.findMany({
-      where: { product_id: parseInt(product_id) },
-      include: {
-        size_relation: true,
-      },
-      orderBy: [
-        { color: 'asc' },
-        { size_id: 'asc' },
-      ],
-    });
+    // Add category filter if provided
+    if (category) {
+      // Find the category by name
+      const categoryData = await prisma.category.findUnique({
+        where: { name: category },
+      });
+
+      if (!categoryData) {
+        return res.status(404).json({ 
+          message: "Category not found",
+          error: `No category found with name: ${category}`
+        });
+      }
+
+      where.category_id = categoryData.category_id;
+    }
+
+    // Calculate pagination
+    const pageNumber = parseInt(page);
+    const limitNumber = parseInt(limit);
+    const skip = (pageNumber - 1) * limitNumber;
+
+    // Fetch products with pagination
+    const [products, totalCount] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        include: {
+          images: true,
+          category: true,
+          productVariants: {
+            include: {
+              size_relation: true,
+            },
+          },
+        },
+        skip,
+        take: limitNumber,
+        orderBy: {
+          created_at: 'desc', // or whatever field you want to sort by
+        },
+      }),
+      prisma.product.count({ where }),
+    ]);
+
+    // Calculate pagination metadata
+    const totalPages = Math.ceil(totalCount / limitNumber);
+    const hasNextPage = pageNumber < totalPages;
+    const hasPrevPage = pageNumber > 1;
 
     return res.json({
-      message: "Variants retrieved successfully",
-      productId: parseInt(product_id),
-      count: variants.length,
-      variants,
+      message: "Products retrieved successfully",
+      filters: {
+        category: category || null,
+        gender: gender || null,
+      },
+      pagination: {
+        currentPage: pageNumber,
+        totalPages,
+        totalProducts: totalCount,
+        productsPerPage: limitNumber,
+        hasNextPage,
+        hasPrevPage,
+      },
+      products,
     });
 
   } catch (error) {
-    console.error("Error fetching variants:", error);
+    console.error("Error fetching products:", error);
     return res.status(500).json({
       message: "Server error",
       error: error.message,
     });
   }
 }
-// Example: fetch by gender
-async function getProductsByGender(req, res) {
-  const { gender } = req.params;
-  const products = await prisma.product.findMany({
-    where: { gender },
-    include: { images: true },
-  });
-  res.json(products);
-}
-
-async function getProductsByCategory(req, res) {
-  try {
-    const { name, gender } = req.params;
-
-    // Find the category by name
-    const category = await prisma.category.findUnique({
-      where: { name: name }, // no parseInt needed
-    });
-
-    if (!category) {
-      return res.status(404).json({ error: "Category not found" });
-    }
-
-    // Fetch all products in that category
-    const products = await prisma.product.findMany({
-      where: { category_id: category.category_id, gender: gender },
-      include: {
-        images: true,
-        productVariants: false,
-        category: false,
-      },
-    });
-
-    res.json(products);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Something went wrong" });
-  }
-}
-//pagination must be used
-async function getAllProducts(req, res) {
-
-  try {
-    const products = await prisma.product.findMany({
-      include: { images: true},
-    });
-    res.json(products);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Server error" });
-  }
-}
-
-// Get single Product
-async function getProductById(req, res) {
-  try {
-    const { sku } = req.params;
-    const product = await prisma.product.findUnique({
-      where: { sku: sku },
-      include: { images: true, category: true, productVariants: {
-        include:{
-          size_relation:true
-        }
-      } },
-    });
-    if (!product) return res.status(404).json({ error: "Product not found" });
-    res.json(product);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Server error" });
-  }
-}
-
 module.exports = {
-addProduct,
-  updateProductVariant,
-  deleteProductVariant,
-  getAllProducts,
-  getProductById,
+  addProduct,
+  addVariantsToProduct,
   updateProduct,
+  updateProductVariant,
   deleteProduct,
-  getProductsByGender,
-  getProductsByCategory,
-  addVariantsToProduct
+  deleteProductVariant,
+  getProducts
 };
