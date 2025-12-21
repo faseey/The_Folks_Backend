@@ -698,13 +698,13 @@ async function getProducts(req, res) {
     if (gender) {
       // Validate gender value
       const validGenders = ['MEN', 'WOMEN',];
-      if (!validGenders.includes(gender.toLowerCase())) {
+      if (!validGenders.includes(gender)) {
         return res.status(400).json({
           message: "Invalid gender value",
-          error: "Gender must be one of: male, female, unisex"
+          error: "Gender must be one of: MEN, WOMEN "
         });
       }
-      where.gender = gender.toLowerCase();
+      where.gender = gender ;
     }
 
     // Add category filter if provided
