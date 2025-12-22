@@ -15,21 +15,31 @@ function validateEmail(email) {
 
 async function sendEmail(mailOptions) {
   try {
+    console.log('=== EMAIL DEBUG ===');
+    console.log('EMAIL_USER:', process.env.EMAIL_USER);
+    console.log('EMAIL_PASS exists:', !!process.env.EMAIL_PASS);
+    console.log('Recipient:', mailOptions.to);
+    
     const transporter = nodemailer.createTransport({
-      service: 'gmail',
+      host: 'smtp.gmail.com',
+      port: process.env.Email_PORT,
+      secure: true,
       auth: {
         user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
+        pass: process.env.EMAIL_PASS,  // Keep using EMAIL_PASS
       },
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
     });
 
-    console.log(`Sending email to ${mailOptions.to}...`);
+    console.log(`Sending email to ${mailOptions.to} via port 465...`);
     const info = await transporter.sendMail(mailOptions);
-    console.log(`Email sent successfully via Gmail service`);
+    console.log(`Email sent successfully`);
     console.log(`Message ID: ${info.messageId}`);
     return { success: true, messageId: info.messageId };
   } catch (error) {
     console.error(`Failed to send email:`, error.message);
+    console.error(`Error code:`, error.code);
     throw error;
   }
 }
