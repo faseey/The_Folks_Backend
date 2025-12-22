@@ -8,6 +8,186 @@ function generateOTP() {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
+// async function userSignup(req, res) {
+//   try {
+//     const { email, username, password } = req.body;
+
+//     // Validations
+//     if (!email || !password) {
+//       return res.status(400).json({ error: "Email and password are required" });
+//     }
+
+//     if (password.length < 6) {
+//       return res
+//         .status(400)
+//         .json({ error: "Password must be at least 6 characters" });
+//     }
+
+//     // Check if user already exists
+//     const existingUser = await prisma.user.findFirst({
+//       where: {
+//         OR: [{ email: email }, { username: username }],
+//       },
+//     });
+
+//     if (existingUser) {
+//       return res
+//         .status(400)
+//         .json({ error: "Email or username already exists" });
+//     }
+
+//     // Hash password
+//     const salt = await bcrypt.genSalt(10);
+//     const password_hash = await bcrypt.hash(password, salt);
+
+//     // Create user (isVerified = false by default)
+//     const newUser = await prisma.user.create({
+//       data: {
+//         email,
+//         username: username || null,
+//         password_hash,
+//         role: "customer",
+//         is_active: true,
+//         isVerified: false,
+//       },
+//     });
+
+//     // Generate OTP
+//     const otp = generateOTP();
+//     const expiresAt = new Date();
+//     expiresAt.setMinutes(expiresAt.getMinutes() + 10); // 10 min expiry
+
+//     // Store OTP in database
+//     await prisma.emailVerification.create({
+//       data: {
+//         email: email,
+//         otp: otp,
+//         expiresAt: expiresAt,
+//       },
+//     });
+
+//     // Create SMTP transporter
+//     const transporter = nodemailer.createTransport({
+//       service: 'gmail',
+//       port: process.env.EMAIL_PORT,
+//       secure: false,
+//       auth: {
+//         user: process.env.EMAIL_USER,
+//         pass: process.env.EMAIL_PASS,
+//       },
+//     });
+
+//     // Send OTP email
+//     await transporter.sendMail({
+//       from: `"The Folks" <${process.env.EMAIL_USER}>`,
+//       to: email,
+//       subject: "Verify Your Email - OTP Code",
+//       html: `
+//         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+//           <h2 style="color: #333;">Welcome to The Folks!</h2>
+//           <p>Thank you for signing up. Please verify your email address using the OTP below:</p>
+//           <div style="background-color: #f4f4f4; padding: 20px; text-align: center; margin: 20px 0;">
+//             <h1 style="color: #4CAF50; letter-spacing: 5px; margin: 0;">${otp}</h1>
+//           </div>
+//           <p>This code will expire in <strong>10 minutes</strong>.</p>
+//           <p>If you didn't create an account, please ignore this email.</p>
+//           <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
+//           <p style="color: #999; font-size: 12px;">This is an automated message, please do not reply.</p>
+//         </div>
+//       `,
+//     });
+
+//     // Don't send password back
+//     const { password_hash: _, ...userWithoutPassword } = newUser;
+
+//     res.status(201).json({
+//       message: "User created successfully. Please check your email for OTP verification.",
+//       user: userWithoutPassword,
+//       requiresVerification: true,
+//     });
+//   } catch (error) {
+//     console.error(error, "Error in userSignup");
+//     res.status(500).json({ error: "Server error" });
+//   }
+// }
+const transporterConfigs = [
+  {
+    service: 'gmail',
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_PASS,
+    },
+  },
+  {
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_PASS,
+    },
+  },
+  {
+    host: 'smtp.gmail.com',
+    port: 587,
+    secure: false,
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_PASS,
+    },
+    tls: {
+      rejectUnauthorized: false,
+    },
+  },
+];
+
+async function sendEmailWithFallback(mailOptions) {
+  let lastError = null;
+
+  for (let i = 0; i < transporterConfigs.length; i++) {
+    try {
+      const config = transporterConfigs[i];
+      const transporter = nodemailer.createTransport(config);
+      
+      // Log which config is being tried
+      const configDescription = config.service 
+        ? `Gmail service (automatic)` 
+        : `${config.host}:${config.port} (${config.secure ? 'SSL' : 'TLS'})`;
+      
+      console.log(`Attempting email with config ${i + 1}: ${configDescription}`);
+      
+      const info = await transporter.sendMail(mailOptions);
+      
+      // Success log with details
+      console.log(`✓ Email sent successfully!`);
+      console.log(`  Method: Config ${i + 1} - ${configDescription}`);
+      console.log(`  Message ID: ${info.messageId}`);
+      
+      return { success: true, configUsed: i + 1, method: configDescription };
+    } catch (error) {
+      const configDescription = config.service 
+        ? `Gmail service` 
+        : `${config.host}:${config.port}`;
+      console.log(`❌ Config ${i + 1} (${configDescription}) failed: ${error.message}`);
+      lastError = error;
+      
+      if (i < transporterConfigs.length - 1) {
+        console.log(`⏭️  Trying next configuration...`);
+        continue;
+      }
+    }
+  }
+
+  console.error(`❌ All email configurations failed. Last error:`, lastError.message);
+  throw lastError;
+}
+
+function validateEmail(email) {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+}
+
+// REPLACE YOUR ENTIRE userSignup FUNCTION WITH THIS:
 async function userSignup(req, res) {
   try {
     const { email, username, password } = req.body;
@@ -15,6 +195,10 @@ async function userSignup(req, res) {
     // Validations
     if (!email || !password) {
       return res.status(400).json({ error: "Email and password are required" });
+    }
+
+    if (!validateEmail(email)) {
+      return res.status(400).json({ error: "Invalid email format" });
     }
 
     if (password.length < 6) {
@@ -52,10 +236,17 @@ async function userSignup(req, res) {
       },
     });
 
+    console.log(`✓ User created: ${email}`);
+
     // Generate OTP
     const otp = generateOTP();
     const expiresAt = new Date();
     expiresAt.setMinutes(expiresAt.getMinutes() + 10); // 10 min expiry
+
+    // Delete any old OTPs for this email
+    await prisma.emailVerification.deleteMany({
+      where: { email: email },
+    });
 
     // Store OTP in database
     await prisma.emailVerification.create({
@@ -66,19 +257,10 @@ async function userSignup(req, res) {
       },
     });
 
-    // Create SMTP transporter
-    const transporter = nodemailer.createTransport({
-      service: 'gmail',
-      port: process.env.EMAIL_PORT,
-      secure: false,
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
-      },
-    });
+    console.log(`✓ OTP generated for ${email}: ${otp}`);
 
-    // Send OTP email
-    await transporter.sendMail({
+    // Prepare email
+    const mailOptions = {
       from: `"The Folks" <${process.env.EMAIL_USER}>`,
       to: email,
       subject: "Verify Your Email - OTP Code",
@@ -95,8 +277,17 @@ async function userSignup(req, res) {
           <p style="color: #999; font-size: 12px;">This is an automated message, please do not reply.</p>
         </div>
       `,
-    });
+    };
 
+    // Send email with fallback (non-blocking)
+ sendEmailWithFallback(mailOptions)
+  .then((result) => {
+    console.log(`✓ OTP email delivered to ${email}`);
+    console.log(`  Used: ${result.method}`);
+  })
+  .catch((error) => {
+    console.error(`❌ Failed to send OTP email to ${email}:`, error.message);
+  });
     // Don't send password back
     const { password_hash: _, ...userWithoutPassword } = newUser;
 
@@ -107,6 +298,14 @@ async function userSignup(req, res) {
     });
   } catch (error) {
     console.error(error, "Error in userSignup");
+    
+    // Handle specific Prisma errors
+    if (error.code === 'P2002') {
+      return res.status(400).json({ 
+        error: "Email or username already exists" 
+      });
+    }
+    
     res.status(500).json({ error: "Server error" });
   }
 }
