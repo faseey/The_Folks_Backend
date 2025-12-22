@@ -16,6 +16,7 @@ model User {
   role              String             @default("customer")
   is_active         Boolean            @default(true)
   last_login        DateTime?
+  isVerified        Boolean            @default(false)
   created_at        DateTime           @default(now())
   updated_at        DateTime           @updatedAt
   carts             Cart[]
@@ -23,6 +24,26 @@ model User {
   stockreservations StockReservation[]
   shippingdetails   OrderShipping[]
   userProfile       UserProfile?
+  emailVerification EmailVerification?
+  passwordReset     PasswordReset?
+}
+
+model EmailVerification {
+  email     String   @id
+  otp       String
+  createdAt DateTime @default(now())
+  expiresAt  DateTime @updatedAt
+
+  user User @relation(fields: [email], references: [email], onDelete: Cascade)
+}
+
+model PasswordReset {
+  email     String   @id
+  otp       String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  
+  user      User     @relation(fields: [email], references: [email], onDelete: Cascade)
 }
 
 model UserProfile {
@@ -47,20 +68,20 @@ model Category {
   category_id         Int       @id @default(autoincrement())
   name                String    @unique
   discount_percentage Int?
-  size_group_id       Int       // Link to a size group
+  size_group_id       Int // Link to a size group
   size_group          SizeGroup @relation(fields: [size_group_id], references: [size_group_id])
   products            Product[]
 }
+
 model SizeGroup {
-  size_group_id Int      @id @default(autoincrement())
-  name          String   @unique // "Clothing", "Shoes", "Accessories"
+  size_group_id Int        @id @default(autoincrement())
+  name          String     @unique // "Clothing", "Shoes", "Accessories"
   description   String?
   sizes         Size[]
   categories    Category[]
-  created_at    DateTime @default(now())
-  updated_at    DateTime @updatedAt
+  created_at    DateTime   @default(now())
+  updated_at    DateTime   @updatedAt
 }
-
 
 model Product {
   product_id          Int              @id @default(autoincrement())
@@ -107,7 +128,7 @@ model ProductVariant {
   // size_relation Size  @relation(fields: [size_id], references: [size_id], onDelete: Restrict)
   @@unique([product_id, size_id, color])
   @@index([product_id]) // Better performance
-  @@index([size_id]) 
+  @@index([size_id])
 }
 
 model Size {
@@ -118,8 +139,8 @@ model Size {
   display_label String? // optional: "Medium" instead of "M"
 
   size_group_id Int
-  size_group    SizeGroup      @relation(fields: [size_group_id], references: [size_group_id], onDelete: Cascade)
-  variants    ProductVariant[]
+  size_group    SizeGroup        @relation(fields: [size_group_id], references: [size_group_id], onDelete: Cascade)
+  variants      ProductVariant[]
 
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
@@ -141,8 +162,8 @@ model Cart {
 model CartItem {
   cart_item_id Int @id @default(autoincrement())
 
-  cart_id Int
-  cart    Cart @relation(name: "CartToCartItems", fields: [cart_id], references: [cart_id], onDelete: Cascade)
+  cart_id    Int
+  cart       Cart    @relation(name: "CartToCartItems", fields: [cart_id], references: [cart_id], onDelete: Cascade)
   product_id Int
   product    Product @relation(name: "ProductToCartItems", fields: [product_id], references: [product_id])
 

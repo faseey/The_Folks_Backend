@@ -467,7 +467,302 @@ async function verifyOTP(req, res) {
     res.status(500).json({ error: "Server error" });
   }
 }
+async function forgotPassword(req, res) {
+  try {
+    const { email } = req.body;
 
+    if (!email) {
+      return res.status(400).json({ error: "Email is required" });
+    }
+
+    // Check if user exists
+    const user = await prisma.user.findUnique({
+      where: { email },
+      include: { passwordReset: true },
+    });
+
+    if (!user) {
+      // Don't reveal if user exists or not (security)
+      return res.status(200).json({
+        message: "If this email exists, you will receive a password reset OTP.",
+      });
+    }
+
+    // Delete any expired password reset OTPs for this user
+    if (user.passwordReset) {
+      const now = new Date();
+      if (now > user.passwordReset.expiresAt) {
+        await prisma.passwordReset.delete({
+          where: { email },
+        });
+      } else {
+        // There's an active OTP
+        const timeLeft = Math.ceil((user.passwordReset.expiresAt - now) / 1000 / 60);
+        return res.status(429).json({
+          error: `A password reset OTP was recently sent. Please try again after ${timeLeft} minute(s).`,
+          retryAfter: timeLeft,
+        });
+      }
+    }
+
+    // Generate new OTP
+    const otp = generateOTP();
+    const expiresAt = new Date();
+    expiresAt.setMinutes(expiresAt.getMinutes() + 10); // 10 min expiry
+
+    // Store OTP
+    await prisma.passwordReset.upsert({
+      where: { email },
+      update: {
+        otp: otp,
+        expiresAt: expiresAt,
+        createdAt: new Date(),
+      },
+      create: {
+        email: email,
+        otp: otp,
+        expiresAt: expiresAt,
+      },
+    });
+
+    // Send OTP email
+    const transporter = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 587,
+      secure: false,
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    });
+
+    await transporter.sendMail({
+      from: `"The Folks" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: "Password Reset - OTP Code",
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #333;">Password Reset Request</h2>
+          <p>You requested to reset your password. Please use the OTP below:</p>
+          <div style="background-color: #f4f4f4; padding: 20px; text-align: center; margin: 20px 0;">
+            <h1 style="color: #FF5722; letter-spacing: 5px; margin: 0;">${otp}</h1>
+          </div>
+          <p>This code will expire in <strong>10 minutes</strong>.</p>
+          <p><strong>If you didn't request this, please ignore this email.</strong></p>
+          <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
+          <p style="color: #999; font-size: 12px;">This is an automated message, please do not reply.</p>
+        </div>
+      `,
+    });
+
+    res.status(200).json({
+      message: "If this email exists, you will receive a password reset OTP.",
+      expiresIn: 10, // minutes
+    });
+  } catch (error) {
+    console.error(error, "Error in forgotPassword");
+    res.status(500).json({ error: "Server error" });
+  }
+}
+async function resetPassword(req, res) {
+  try {
+    console.log(req.body)
+    const { email, otp, newPassword } = req.body;
+
+    // Validation
+    if (!email || !otp || !newPassword) {
+      return res.status(400).json({ 
+        error: "Email, OTP, and new password are required" 
+      });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ 
+        error: "Password must be at least 6 characters" 
+      });
+    }
+
+    // Find user with password reset OTP
+    const user = await prisma.user.findUnique({
+      where: { email },
+      include: { passwordReset: true },
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    // Check if password reset OTP exists
+    if (!user.passwordReset) {
+      return res.status(400).json({ 
+        error: "No password reset request found. Please request a new OTP." 
+      });
+    }
+
+    // Check if OTP expired
+    const now = new Date();
+    if (now > user.passwordReset.expiresAt) {
+      // Delete expired OTP
+      await prisma.passwordReset.delete({
+        where: { email },
+      });
+      return res.status(400).json({ 
+        error: "OTP has expired. Please request a new one." 
+      });
+    }
+
+    // Check if OTP matches
+    if (user.passwordReset.otp !== otp) {
+      return res.status(400).json({ error: "Invalid OTP. Please try again." });
+    }
+
+    // OTP is valid - Hash new password
+    const salt = await bcrypt.genSalt(10);
+    const password_hash = await bcrypt.hash(newPassword, salt);
+
+
+
+    // Update password and delete OTP in transaction
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { email },
+        data: { 
+          password_hash: password_hash,
+          updated_at: new Date(),
+        },
+      }),
+      prisma.passwordReset.delete({
+        where: { email },
+      }),
+    ]);
+
+    // Send confirmation email
+    const transporter = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 587,
+      secure: false,
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    });
+
+    await transporter.sendMail({
+      from: `"The Folks" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: "Password Changed Successfully",
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #333;">Password Changed</h2>
+          <p>Your password has been successfully changed.</p>
+          <p>If you didn't make this change, please contact support immediately.</p>
+          <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
+          <p style="color: #999; font-size: 12px;">This is an automated message, please do not reply.</p>
+        </div>
+      `,
+    });
+
+    return res.status(200).json({
+      message: "Password reset successfully. You can now login with your new password.",
+      success: true,
+    });
+  } catch (error) {
+    console.error(error, "Error in resetPassword");
+    res.status(500).json({ error: "Server error" });
+  }
+}
+async function resendPasswordResetOTP(req, res) {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ error: "Email is required" });
+    }
+
+    // Find user
+    const user = await prisma.user.findUnique({
+      where: { email },
+      include: { passwordReset: true },
+    });
+
+    if (!user) {
+      return res.status(200).json({
+        message: "If this email exists, you will receive a password reset OTP.",
+      });
+    }
+
+    // Check if there's an active (non-expired) OTP
+    if (user.passwordReset) {
+      const now = new Date();
+      const expiresAt = new Date(user.passwordReset.expiresAt);
+
+      if (now < expiresAt) {
+        // OTP is still alive
+        const timeLeft = Math.ceil((expiresAt - now) / 1000 / 60);
+        return res.status(429).json({
+          error: `An OTP was recently sent. Please try again after ${timeLeft} minute(s).`,
+          retryAfter: timeLeft,
+        });
+      }
+    }
+
+    // Generate new OTP
+    const otp = generateOTP();
+    const expiresAt = new Date();
+    expiresAt.setMinutes(expiresAt.getMinutes() + 10);
+
+    // Update/Create OTP
+    await prisma.passwordReset.upsert({
+      where: { email },
+      update: {
+        otp: otp,
+        expiresAt: expiresAt,
+        createdAt: new Date(),
+      },
+      create: {
+        email: email,
+        otp: otp,
+        expiresAt: expiresAt,
+      },
+    });
+
+    // Send email
+    const transporter = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 587,
+      secure: false,
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    });
+
+    await transporter.sendMail({
+      from: `"The Folks" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: "Password Reset - New OTP Code",
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #333;">Password Reset Request</h2>
+          <p>You requested a new OTP. Please use the code below:</p>
+          <div style="background-color: #f4f4f4; padding: 20px; text-align: center; margin: 20px 0;">
+            <h1 style="color: #FF5722; letter-spacing: 5px; margin: 0;">${otp}</h1>
+          </div>
+          <p>This code will expire in <strong>10 minutes</strong>.</p>
+          <p>If you didn't request this, please ignore this email.</p>
+        </div>
+      `,
+    });
+
+    res.status(200).json({
+      message: "New OTP sent to your email successfully",
+      expiresIn: 10,
+    });
+  } catch (error) {
+    console.error(error, "Error in resendPasswordResetOTP");
+    res.status(500).json({ error: "Server error" });
+  }
+}
 module.exports = {
   userSignup,
   userLogin,
@@ -476,4 +771,7 @@ module.exports = {
   updateUserInfo,
   verifyOTP,
   resendOTP,
+  forgotPassword,
+  resetPassword,
+  resendPasswordResetOTP
 };
