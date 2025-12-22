@@ -6,7 +6,6 @@ const prisma = require("./config/database");
 const PORT = process.env.PORT || 3000;
 const app = express();
 const {checkForAuthenticationCookie , adminOnly} = require("./middlewares/authentication")
-const {dbMiddleware} = require("./middlewares/dbMiddleware.js")
 const swaggerUi = require('swagger-ui-express')
 const swaggerDocument = require('./swagger-output.json')
 
@@ -50,7 +49,6 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true })); 
 app.use(cookieParser());
 app.use(checkForAuthenticationCookie("token"));
-app.use(dbMiddleware);
 
 
 //USER ENDPOINTS

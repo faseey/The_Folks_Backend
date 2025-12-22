@@ -4,9 +4,7 @@
 const errorHandler = (err, req, res, next) => {
   console.error(' Error:', err);
 
-  // Handle Prisma Database Errors
-  if (err.code === 'P1001') {
-    // Database connection error
+    if (err.name === 'PrismaClientInitializationError') {
     return res.status(503).json({
       success: false,
       message: 'Database connection failed. Please try again later.',
@@ -14,6 +12,23 @@ const errorHandler = (err, req, res, next) => {
     });
   }
 
+  if (err.name === 'PrismaClientKnownRequestError') {
+    return res.status(503).json({
+      success: false,
+      message: 'Database request failed. Please try again.',
+      error: 'DB_REQUEST_ERROR',
+    });
+  }
+
+  // Handle Prisma Database Errors
+if (err.code === 'P1001' || err.code === 'P2024') {
+    // Both mean the DB is unreachable or too busy to respond
+    return res.status(503).json({
+      success: false,
+      message: 'Database connection failed or timed out. Please try again later.',
+      error: 'DB_CONNECTION_ERROR',
+    });
+  }
   if (err.code === 'P1002') {
     // Database timeout
     return res.status(503).json({
@@ -75,6 +90,7 @@ const errorHandler = (err, req, res, next) => {
       error: 'SERVICE_UNAVAILABLE',
     });
   }
+  
 
   // Default error response
   return res.status(500).json({
