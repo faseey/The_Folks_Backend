@@ -2,7 +2,19 @@ const prisma = require("../../config/database");
 
 async function getCategories(req, res) {
   try {
-    const categories = await prisma.category.findMany({});
+    const categories = await prisma.category.findMany({
+      include:{
+        size_group:{
+          include:{
+            sizes:{
+              select:{
+                size_id:true, value:true
+              }
+            }
+          }
+        }
+      }
+    });
 
     return res.status(200).json({
       categories,
@@ -11,7 +23,7 @@ async function getCategories(req, res) {
     console.log(error, "in getitng cart");
     return res
       .status(500)
-      .json({ error: "Server error - failed ffetching cart" });
+      .json({ error: "Server error - failed ffetching cergoriest" });
   }
 }
 async function updateDiscount(req, res) {
