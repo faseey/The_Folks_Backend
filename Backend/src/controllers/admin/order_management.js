@@ -117,7 +117,7 @@ if (!existingOrder) {
   return res.status(404).json({ message: "Order not found" });
 }
 
-    const allowedStatuses = ["pending", "completed", "cancelled", "failed","confirmed"];
+    const allowedStatuses = ["pending", "completed", "cancelled", "shipped","confirmed"];
     if (!allowedStatuses.includes(status)) {
       return res.status(400).json({ message: "Invalid status" });
     }

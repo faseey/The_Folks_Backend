@@ -69,16 +69,28 @@ app.use("/api/admin/product",adminOnly,adminProductRoutes)
 //CRON JOB
 
 initializeCronJobs();
-//EXIT
+app.get('/health', async (req, res) => {
+  try {
+    // Lightest possible DB check
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: 'healthy', timestamp: new Date() });
+  } catch (error) {
+    res.status(503).json({ status: 'unhealthy', error: error.message });
+  }
+});
+//Global Error
+app.use(errorHandler);
 
+
+//Listening to port
+app.listen(PORT,() =>{console.log(`Server started at port : ${PORT}`)
+})
+
+
+//EXIT
 process.on('SIGINT', async () => {
   console.log('\n Shutting down gracefully...');
   await prisma.$disconnect();
   console.log(' Database disconnected');
   process.exit(0);
 });
-
-app.listen(PORT,() =>{console.log(`Server started at port : ${PORT}`)
-})
-
-app.use(errorHandler);

@@ -9,9 +9,9 @@ router.get('/', getProducts)
 router.post("/add-variant" , addVariantsToProduct);
 router.put("/update-product/:id" , updateProduct);
 
-router.put("/update-variant/:id" , updateProductVariant);
-router.delete("/delete-variant/:id" , deleteProductVariant);
-router.delete("/delete-product/:id" , deleteProduct);
+router.put("/update-variant/:variant_id" , updateProductVariant);
+router.delete("/delete-variant/:variant_id" , deleteProductVariant);
+router.delete("/delete-product/:variant_id" , deleteProduct);
 
 
 

@@ -628,6 +628,7 @@ async function deleteProduct(req, res) {
 async function deleteProductVariant(req, res) {
   try {
     const { variant_id } = req.params;
+    console.log(variant_id , "var id");
 
     // Check if variant exists
     const variant = await prisma.productVariant.findUnique({
@@ -689,7 +690,7 @@ async function deleteProductVariant(req, res) {
 }
 async function getProducts(req, res) {
   try {
-    const { category, gender, page = 1, limit = 50 } = req.query;
+    const { category, gender, page = 1, limit = 8 } = req.query;
 
     // Build the where clause dynamically
     const where = {};
@@ -723,7 +724,7 @@ async function getProducts(req, res) {
 
       where.category_id = categoryData.category_id;
     }
-
+    
     // Calculate pagination
     const pageNumber = parseInt(page);
     const limitNumber = parseInt(limit);
@@ -736,11 +737,7 @@ async function getProducts(req, res) {
         include: {
           images: true,
           category: true,
-          productVariants: {
-            include: {
-              size_relation: true,
-            },
-          },
+          productVariants: true,
         },
         skip,
         take: limitNumber,
