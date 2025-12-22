@@ -68,8 +68,8 @@ async function userSignup(req, res) {
 
     // Create SMTP transporter
     const transporter = nodemailer.createTransport({
-      host: "smtp.gmail.com",
-      port: 587,
+      service: 'gmail',
+      port: process.env.EMAIL_PORT,
       secure: false,
       auth: {
         user: process.env.EMAIL_USER,
