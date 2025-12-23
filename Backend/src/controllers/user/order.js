@@ -115,7 +115,7 @@ async function createOrder(req, res) {
 
   } catch (err) {
     console.error("Order creation error:", err);
-    return res.status(500).json({ message: "Failed to create order", error: err.message });
+    return res.status(409).json({ message: "Failed to create order", error: err.message });
   }
 }
 
