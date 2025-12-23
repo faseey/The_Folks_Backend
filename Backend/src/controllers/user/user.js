@@ -4,9 +4,8 @@ const nodemailer = require("nodemailer");
 const brevo = require('@getbrevo/brevo');
 const { createTokenForUser } = require("../../services/authentication.js");
 
-// ====================================
 // HELPER FUNCTIONS
-// ====================================
+
 
 function generateOTP() {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -186,12 +185,10 @@ async function userSignup(req, res) {
   }
 }
 
-// ====================================
 // USER LOGIN
-// ====================================
+
 
 async function userLogin(req, res) {
-  console.log("req", req.body);
   try {
     const { emailOrUsername, password } = req.body;
 
@@ -227,8 +224,8 @@ async function userLogin(req, res) {
     const token = createTokenForUser(user);
     res.cookie("token", token, {
       httpOnly: true,
-      secure: false,
-      sameSite: "lax",
+      secure: true,
+      sameSite: "none",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -248,16 +245,15 @@ async function userLogin(req, res) {
   }
 }
 
-// ====================================
+
 // USER SIGNOUT
-// ====================================
 
 async function userSignout(req, res) {
   try {
     res.clearCookie("token", {
       httpOnly: true,
       secure: true,
-      sameSite: "lax",
+      sameSite: "none",
       path: "/",
     });
   } catch (error) {
@@ -266,9 +262,8 @@ async function userSignout(req, res) {
   return res.status(200).json({ message: "Logged out successfully" });
 }
 
-// ====================================
 // USER INFO
-// ====================================
+
 
 async function userInfo(req, res) {
   console.log("in user info", req.user);
@@ -302,9 +297,8 @@ async function userInfo(req, res) {
   }
 }
 
-// ====================================
 // UPDATE USER INFO
-// ====================================
+
 
 async function updateUserInfo(req, res) {
   try {
@@ -374,9 +368,9 @@ async function updateUserInfo(req, res) {
   }
 }
 
-// ====================================
+
 // VERIFY OTP
-// ====================================
+
 
 async function verifyOTP(req, res) {
   try {
@@ -438,8 +432,8 @@ async function verifyOTP(req, res) {
     const token = createTokenForUser(verifiedUser);
     res.cookie("token", token, {
       httpOnly: true,
-      secure: false,
-      sameSite: "lax",
+      secure: true,
+      sameSite: "none",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -460,9 +454,9 @@ async function verifyOTP(req, res) {
   }
 }
 
-// ====================================
+
 // RESEND OTP
-// ====================================
+
 
 async function resendOTP(req, res) {
   try {
@@ -554,9 +548,9 @@ async function resendOTP(req, res) {
   }
 }
 
-// ====================================
+
 // FORGOT PASSWORD
-// ====================================
+
 
 async function forgotPassword(req, res) {
   try {
@@ -648,9 +642,8 @@ async function forgotPassword(req, res) {
   }
 }
 
-// ====================================
 // RESET PASSWORD
-// ====================================
+
 
 async function resetPassword(req, res) {
   try {
@@ -746,9 +739,8 @@ async function resetPassword(req, res) {
   }
 }
 
-// ====================================
 // RESEND PASSWORD RESET OTP
-// ====================================
+
 
 async function resendPasswordResetOTP(req, res) {
   try {
