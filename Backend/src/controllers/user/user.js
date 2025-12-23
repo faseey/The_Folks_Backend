@@ -1,8 +1,12 @@
 const prisma = require("../../config/database.js");
 const bcrypt = require("bcryptjs");
 const nodemailer = require("nodemailer");
+const brevo = require('@getbrevo/brevo');
 const { createTokenForUser } = require("../../services/authentication.js");
 
+// ====================================
+// HELPER FUNCTIONS
+// ====================================
 
 function generateOTP() {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -15,35 +19,56 @@ function validateEmail(email) {
 
 async function sendEmail(mailOptions) {
   try {
-    console.log('=== EMAIL DEBUG ===');
-    console.log('EMAIL_USER:', process.env.EMAIL_USER);
-    console.log('EMAIL_PASS exists:', !!process.env.EMAIL_PASS);
-    console.log('Recipient:', mailOptions.to);
-    
+    // Use Brevo on production (when API key is set)
+    if (process.env.BREVO_API_KEY) {
+      const apiInstance = new brevo.TransactionalEmailsApi();
+      apiInstance.setApiKey(
+        brevo.TransactionalEmailsApiApiKeys.apiKey,
+        process.env.BREVO_API_KEY
+      );
+
+      const sendSmtpEmail = new brevo.SendSmtpEmail();
+      sendSmtpEmail.sender = { 
+        name: "The Folks", 
+        email: process.env.EMAIL_USER 
+      };
+      sendSmtpEmail.to = [{ email: mailOptions.to }];
+      sendSmtpEmail.subject = mailOptions.subject;
+      sendSmtpEmail.htmlContent = mailOptions.html;
+
+      console.log(`Sending email via Brevo to ${mailOptions.to}...`);
+      const result = await apiInstance.sendTransacEmail(sendSmtpEmail);
+      console.log(`Email sent successfully via Brevo`);
+      console.log(`Message ID: ${result.messageId}`);
+      
+      return { success: true, method: 'Brevo', messageId: result.messageId };
+    }
+
+    // Use Gmail on localhost (fallback)
     const transporter = nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: process.env.Email_PORT,
-      secure: true,
+      service: 'gmail',
       auth: {
         user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,  // Keep using EMAIL_PASS
+        pass: process.env.EMAIL_PASS,
       },
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
     });
 
-    console.log(`Sending email to ${mailOptions.to} via port 465...`);
+    console.log(`Sending email via Gmail to ${mailOptions.to}...`);
     const info = await transporter.sendMail(mailOptions);
-    console.log(`Email sent successfully`);
+    console.log(`Email sent successfully via Gmail`);
     console.log(`Message ID: ${info.messageId}`);
-    return { success: true, messageId: info.messageId };
+    
+    return { success: true, messageId: info.messageId, method: 'Gmail' };
   } catch (error) {
     console.error(`Failed to send email:`, error.message);
-    console.error(`Error code:`, error.code);
+    console.error('Error details:', error);
     throw error;
   }
 }
 
+// ====================================
+// USER SIGNUP
+// ====================================
 
 async function userSignup(req, res) {
   try {
@@ -137,7 +162,7 @@ async function userSignup(req, res) {
     };
 
     sendEmail(mailOptions)
-      .then(() => console.log(`OTP email delivered to ${email}`))
+      .then((result) => console.log(`OTP email delivered to ${email} via ${result.method}`))
       .catch((error) => console.error(`Email failed:`, error.message));
 
     // Return success immediately
@@ -161,12 +186,15 @@ async function userSignup(req, res) {
   }
 }
 
+// ====================================
+// USER LOGIN
+// ====================================
+
 async function userLogin(req, res) {
   console.log("req", req.body);
   try {
     const { emailOrUsername, password } = req.body;
 
-    // Find user with emailVerification relation
     const user = await prisma.user.findFirst({
       where: {
         OR: [{ email: emailOrUsername }, { username: emailOrUsername }],
@@ -182,14 +210,12 @@ async function userLogin(req, res) {
       return res.status(400).json({ error: "Invalid email or password" });
     }
 
-    // Compare password
     const isPasswordValid = await bcrypt.compare(password, user.password_hash);
 
     if (!isPasswordValid) {
       return res.status(400).json({ error: "Invalid email or password" });
     }
 
-    // Check if email is verified
     if (!user.isVerified) {
       return res.status(403).json({
         error: "Email not verified. Please check your email for OTP.",
@@ -198,7 +224,6 @@ async function userLogin(req, res) {
       });
     }
 
-    // Password correct and verified - create token
     const token = createTokenForUser(user);
     res.cookie("token", token, {
       httpOnly: true,
@@ -223,6 +248,9 @@ async function userLogin(req, res) {
   }
 }
 
+// ====================================
+// USER SIGNOUT
+// ====================================
 
 async function userSignout(req, res) {
   try {
@@ -237,6 +265,10 @@ async function userSignout(req, res) {
   }
   return res.status(200).json({ message: "Logged out successfully" });
 }
+
+// ====================================
+// USER INFO
+// ====================================
 
 async function userInfo(req, res) {
   console.log("in user info", req.user);
@@ -269,6 +301,11 @@ async function userInfo(req, res) {
     return res.status(500).json({ error: "Server error" });
   }
 }
+
+// ====================================
+// UPDATE USER INFO
+// ====================================
+
 async function updateUserInfo(req, res) {
   try {
     const userId = req.user?.user_id;
@@ -295,12 +332,13 @@ async function updateUserInfo(req, res) {
     ) {
       return res.json({ message: "all fields are required" });
     }
-    // Find the user
+
     const user = await prisma.user.findUnique({
       where: { user_id: userId },
       include: { userProfile: true },
     });
     if (!user) return res.status(404).json({ error: "User not found" });
+    
     const updatedUserProfile = await prisma.userProfile.upsert({
       where: { profile_id: userId },
       update: {
@@ -336,7 +374,9 @@ async function updateUserInfo(req, res) {
   }
 }
 
-
+// ====================================
+// VERIFY OTP
+// ====================================
 
 async function verifyOTP(req, res) {
   try {
@@ -346,7 +386,6 @@ async function verifyOTP(req, res) {
       return res.status(400).json({ error: "Email and OTP are required" });
     }
 
-    // Find user with OTP
     const user = await prisma.user.findUnique({
       where: { email },
       include: { emailVerification: true },
@@ -356,24 +395,20 @@ async function verifyOTP(req, res) {
       return res.status(404).json({ error: "User not found" });
     }
 
-    // Already verified
     if (user.isVerified) {
       return res
         .status(400)
         .json({ error: "Email already verified. Please login." });
     }
 
-    // Check if OTP exists
     if (!user.emailVerification) {
       return res
         .status(400)
         .json({ error: "No OTP found. Please request a new one." });
     }
 
-    // Check if OTP expired
     const now = new Date();
     if (now > user.emailVerification.expiresAt) {
-      // Delete expired OTP
       await prisma.emailVerification.delete({
         where: { email },
       });
@@ -382,12 +417,10 @@ async function verifyOTP(req, res) {
         .json({ error: "OTP has expired. Please request a new one." });
     }
 
-    // Check if OTP matches
     if (user.emailVerification.otp !== otp) {
       return res.status(400).json({ error: "Invalid OTP. Please try again." });
     }
 
-    // OTP is valid - Update user and delete OTP in transaction
     await prisma.$transaction([
       prisma.user.update({
         where: { email },
@@ -398,12 +431,10 @@ async function verifyOTP(req, res) {
       }),
     ]);
 
-    // Get updated user
     const verifiedUser = await prisma.user.findUnique({
       where: { email },
     });
 
-    // Auto-login: Create token
     const token = createTokenForUser(verifiedUser);
     res.cookie("token", token, {
       httpOnly: true,
@@ -429,7 +460,9 @@ async function verifyOTP(req, res) {
   }
 }
 
-
+// ====================================
+// RESEND OTP
+// ====================================
 
 async function resendOTP(req, res) {
   try {
@@ -439,7 +472,6 @@ async function resendOTP(req, res) {
       return res.status(400).json({ error: "Email is required" });
     }
 
-    // Find user
     const user = await prisma.user.findUnique({
       where: { email },
       include: { emailVerification: true },
@@ -449,21 +481,18 @@ async function resendOTP(req, res) {
       return res.status(404).json({ error: "User not found" });
     }
 
-    // If already verified
     if (user.isVerified) {
       return res
         .status(400)
         .json({ error: "Email already verified. Please login." });
     }
 
-    // Check if there's an active (non-expired) OTP
     if (user.emailVerification) {
       const now = new Date();
       const expiresAt = new Date(user.emailVerification.expiresAt);
 
       if (now < expiresAt) {
-        // OTP is still alive
-        const timeLeft = Math.ceil((expiresAt - now) / 1000 / 60); // minutes
+        const timeLeft = Math.ceil((expiresAt - now) / 1000 / 60);
         return res.status(429).json({
           error: `An OTP was recently sent. Please try again after ${timeLeft} minute(s).`,
           retryAfter: timeLeft,
@@ -472,12 +501,10 @@ async function resendOTP(req, res) {
       }
     }
 
-    // Generate new OTP
     const otp = generateOTP();
     const expiresAt = new Date();
     expiresAt.setMinutes(expiresAt.getMinutes() + 10);
 
-    // Update/Create OTP
     await prisma.emailVerification.upsert({
       where: { email },
       update: {
@@ -494,7 +521,6 @@ async function resendOTP(req, res) {
 
     console.log(`New OTP generated for ${email}: ${otp}`);
 
-    // Send email
     const mailOptions = {
       from: `"The Folks" <${process.env.EMAIL_USER}>`,
       to: email,
@@ -515,12 +541,12 @@ async function resendOTP(req, res) {
     };
 
     sendEmail(mailOptions)
-      .then(() => console.log(`Resend OTP delivered to ${email}`))
+      .then((result) => console.log(`Resend OTP delivered to ${email} via ${result.method}`))
       .catch((error) => console.error(`Email failed:`, error.message));
 
     res.status(200).json({
       message: "New OTP sent to your email successfully",
-      expiresIn: 10, // minutes
+      expiresIn: 10,
     });
   } catch (error) {
     console.error(error, "Error in resendOTP");
@@ -540,21 +566,18 @@ async function forgotPassword(req, res) {
       return res.status(400).json({ error: "Email is required" });
     }
 
-    // Check if user exists
     const user = await prisma.user.findUnique({
       where: { email },
       include: { passwordReset: true },
     });
 
     if (!user) {
-      // Don't reveal if user exists or not (security)
       return res.status(200).json({
         message:
           "If this email exists, you will receive a password reset OTP.",
       });
     }
 
-    // Delete any expired password reset OTPs for this user
     if (user.passwordReset) {
       const now = new Date();
       if (now > user.passwordReset.expiresAt) {
@@ -562,7 +585,6 @@ async function forgotPassword(req, res) {
           where: { email },
         });
       } else {
-        // There's an active OTP
         const timeLeft = Math.ceil(
           (user.passwordReset.expiresAt - now) / 1000 / 60
         );
@@ -573,12 +595,10 @@ async function forgotPassword(req, res) {
       }
     }
 
-    // Generate new OTP
     const otp = generateOTP();
     const expiresAt = new Date();
-    expiresAt.setMinutes(expiresAt.getMinutes() + 10); // 10 min expiry
+    expiresAt.setMinutes(expiresAt.getMinutes() + 10);
 
-    // Store OTP
     await prisma.passwordReset.upsert({
       where: { email },
       update: {
@@ -595,7 +615,6 @@ async function forgotPassword(req, res) {
 
     console.log(`Password reset OTP generated for ${email}: ${otp}`);
 
-    // Send OTP email
     const mailOptions = {
       from: `"The Folks" <${process.env.EMAIL_USER}>`,
       to: email,
@@ -616,12 +635,12 @@ async function forgotPassword(req, res) {
     };
 
     sendEmail(mailOptions)
-      .then(() => console.log(`Password reset OTP sent to ${email}`))
+      .then((result) => console.log(`Password reset OTP sent to ${email} via ${result.method}`))
       .catch((error) => console.error(`Email failed:`, error.message));
 
     res.status(200).json({
       message: "If this email exists, you will receive a password reset OTP.",
-      expiresIn: 10, // minutes
+      expiresIn: 10,
     });
   } catch (error) {
     console.error(error, "Error in forgotPassword");
@@ -638,7 +657,6 @@ async function resetPassword(req, res) {
     console.log(req.body);
     const { email, otp, newPassword } = req.body;
 
-    // Validation
     if (!email || !otp || !newPassword) {
       return res
         .status(400)
@@ -651,7 +669,6 @@ async function resetPassword(req, res) {
         .json({ error: "Password must be at least 6 characters" });
     }
 
-    // Find user with password reset OTP
     const user = await prisma.user.findUnique({
       where: { email },
       include: { passwordReset: true },
@@ -661,17 +678,14 @@ async function resetPassword(req, res) {
       return res.status(404).json({ error: "User not found" });
     }
 
-    // Check if password reset OTP exists
     if (!user.passwordReset) {
       return res.status(400).json({
         error: "No password reset request found. Please request a new OTP.",
       });
     }
 
-    // Check if OTP expired
     const now = new Date();
     if (now > user.passwordReset.expiresAt) {
-      // Delete expired OTP
       await prisma.passwordReset.delete({
         where: { email },
       });
@@ -680,16 +694,13 @@ async function resetPassword(req, res) {
         .json({ error: "OTP has expired. Please request a new one." });
     }
 
-    // Check if OTP matches
     if (user.passwordReset.otp !== otp) {
       return res.status(400).json({ error: "Invalid OTP. Please try again." });
     }
 
-    // OTP is valid - Hash new password
     const salt = await bcrypt.genSalt(10);
     const password_hash = await bcrypt.hash(newPassword, salt);
 
-    // Update password and delete OTP in transaction
     await prisma.$transaction([
       prisma.user.update({
         where: { email },
@@ -705,7 +716,6 @@ async function resetPassword(req, res) {
 
     console.log(`Password reset successful for ${email}`);
 
-    // Send confirmation email
     const mailOptions = {
       from: `"The Folks" <${process.env.EMAIL_USER}>`,
       to: email,
@@ -722,7 +732,7 @@ async function resetPassword(req, res) {
     };
 
     sendEmail(mailOptions)
-      .then(() => console.log(`Password change confirmation sent to ${email}`))
+      .then((result) => console.log(`Password change confirmation sent to ${email} via ${result.method}`))
       .catch((error) => console.error(`Email failed:`, error.message));
 
     return res.status(200).json({
@@ -748,7 +758,6 @@ async function resendPasswordResetOTP(req, res) {
       return res.status(400).json({ error: "Email is required" });
     }
 
-    // Find user
     const user = await prisma.user.findUnique({
       where: { email },
       include: { passwordReset: true },
@@ -761,13 +770,11 @@ async function resendPasswordResetOTP(req, res) {
       });
     }
 
-    // Check if there's an active (non-expired) OTP
     if (user.passwordReset) {
       const now = new Date();
       const expiresAt = new Date(user.passwordReset.expiresAt);
 
       if (now < expiresAt) {
-        // OTP is still alive
         const timeLeft = Math.ceil((expiresAt - now) / 1000 / 60);
         return res.status(429).json({
           error: `An OTP was recently sent. Please try again after ${timeLeft} minute(s).`,
@@ -776,12 +783,10 @@ async function resendPasswordResetOTP(req, res) {
       }
     }
 
-    // Generate new OTP
     const otp = generateOTP();
     const expiresAt = new Date();
     expiresAt.setMinutes(expiresAt.getMinutes() + 10);
 
-    // Update/Create OTP
     await prisma.passwordReset.upsert({
       where: { email },
       update: {
@@ -798,7 +803,6 @@ async function resendPasswordResetOTP(req, res) {
 
     console.log(`New password reset OTP generated for ${email}: ${otp}`);
 
-    // Send email
     const mailOptions = {
       from: `"The Folks" <${process.env.EMAIL_USER}>`,
       to: email,
@@ -819,7 +823,7 @@ async function resendPasswordResetOTP(req, res) {
     };
 
     sendEmail(mailOptions)
-      .then(() => console.log(`New password reset OTP sent to ${email}`))
+      .then((result) => console.log(`New password reset OTP sent to ${email} via ${result.method}`))
       .catch((error) => console.error(`Email failed:`, error.message));
 
     res.status(200).json({

@@ -11,6 +11,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@getbrevo/brevo": "^3.0.1",
     "@prisma/client": "^6.19.0",
     "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
@@ -27,9 +28,9 @@
     "uuid": "^13.0.0"
   },
   "devDependencies": {
+    "nodemon": "^3.1.11",
     "prisma": "^6.19.0",
-    "swagger-autogen": "^2.23.7",
-    "nodemon": "^3.1.11"
+    "swagger-autogen": "^2.23.7"
   },
   "prisma": {
     "seed": "node prisma/seed.js"
