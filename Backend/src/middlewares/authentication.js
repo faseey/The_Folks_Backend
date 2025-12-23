@@ -39,5 +39,15 @@ function adminOnly(req, res, next) {
     }
     next();
 }
+function userOnly(req, res, next) {
+    if (!req.user ) {
+        return res.status(401).json({ error: "UnAuthorized" });
+    }
+    if(req.user.role ==='admin'){
+     return res.status(403).json({ error: "UnAuthorized" });
 
-module.exports = {checkForAuthenticationCookie,adminOnly}
+    }
+    next();
+}
+
+module.exports = {checkForAuthenticationCookie,adminOnly , userOnly}

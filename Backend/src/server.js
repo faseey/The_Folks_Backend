@@ -5,7 +5,7 @@ const cookieParser = require('cookie-parser')
 const prisma = require("./config/database");
 const PORT = process.env.PORT || 3000;
 const app = express();
-const {checkForAuthenticationCookie , adminOnly} = require("./middlewares/authentication")
+const {checkForAuthenticationCookie , adminOnly , userOnly} = require("./middlewares/authentication")
 const swaggerUi = require('swagger-ui-express')
 const swaggerDocument = require('./swagger-output.json')
 
@@ -54,9 +54,9 @@ app.use(checkForAuthenticationCookie("token"));
 //USER ENDPOINTS
 app.use("/api/user" , userRoutes);
 app.use("/api/products", productRoutes);
-app.use("/api/cart", cartRoutes);
-app.use("/api/order", orderRoutes);
-app.use("/api/payment", paymentWebhookRouter);
+app.use("/api/cart", userOnly,cartRoutes);
+app.use("/api/order", userOnly,orderRoutes);
+app.use("/api/payment", userOnly,paymentWebhookRouter);
 
 //ADMIN ENDPOINTS
 app.use("/api/admin" ,adminRoutes);
