@@ -96,17 +96,21 @@ async function getCart(req, res) {
     }
 let cart = null;
 
-    cart = await prisma.cart.findUnique({
-      where: { cart_id: userId },
+cart = await prisma.cart.findUnique({
+  where: { cart_id: userId },
+  include: {
+    items: {
       include: {
-        items: {
+        product: {
           include: {
-            product: { include: { images: true } },
-            variant: true,
+            images: true,
           },
         },
+        variant: true,
       },
-    });
+    },
+  },
+});
 
     // If cart not found, return empty cart
     if (!cart) {
@@ -130,6 +134,7 @@ let cart = null;
         quantity: item.quantity,
         product_id: item.product_id,
         name: item.product.name,
+        sku:item.product.sku,
         image: item.product.images[0]?.url || null,
         base_price: basePrice,
         discount_percentage: discountPercentage,
@@ -137,7 +142,7 @@ let cart = null;
         subtotal: discountedPrice * item.quantity,
         variant_id: item.variant_id,
         variant: item.variant,
-        sku: item.sku,
+        var_sku: item.sku,
       };
     });
 
@@ -222,7 +227,7 @@ async function clearCart(req, res) {
 
     // Delete all cart items
     await prisma.cartItem.deleteMany({
-      where: { cart_id },
+      where: { cart_id : user_id },
     });
 
     return res.json({
