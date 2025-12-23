@@ -27,10 +27,14 @@ async function getCategories(req, res) {
   }
 }
 async function updateDiscount(req, res) {
+  console.log(req.body)
   try {
     const { category_id, discount_percentage } = req.body;
-    if (!category_id || !discount_percentage) {
+    if (category_id==null || discount_percentage==null) {
       return res.status(400).json({ error: "category  or discount % is missing" });
+    }
+    if(discount_percentage <0 || discount_percentage>100){
+      return res.status(400).json({ error: "invalid discount percentage" });
     }
     const existing = await prisma.category.findUnique({
       where: { category_id },
