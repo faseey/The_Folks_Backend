@@ -303,7 +303,7 @@ async function finalizeReservation(paymentIntentId) {
         );
         // Step 6: Clear the User's Cart
         await tx.cartItem.deleteMany({
-          where: { user_id: reservation.user_id },
+          where: { cart_id: reservation.user_id },
         });
         console.log(`[FINALIZE] Cleared cart for user ${reservation.user_id}`);
 
