@@ -101,13 +101,14 @@ async function handleWebhook(req, res) {
         const reservationId = paymentIntent.metadata?.reservationId;
         
         console.log(`[WEBHOOK] Payment succeeded: ${paymentIntent.id}`);
-        await finalizeReservation(paymentIntent.id);
+        const result = await finalizeReservation(paymentIntent.id);
         
         // Notify connected client via SSE
         if (reservationId) {
           notifyClient(reservationId, {
             status: 'succeeded', // Maps to COMPLETED
-            paymentIntentId: paymentIntent.id
+            paymentIntentId: paymentIntent.id,
+            order_id:result.orderId
           });
         }
         break;
