@@ -56,7 +56,7 @@ app.use("/api/user" , userRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/cart", userOnly,cartRoutes);
 app.use("/api/order", userOnly,orderRoutes);
-app.use("/api/payment", userOnly,paymentWebhookRouter);
+app.use("/api/payment",paymentWebhookRouter);
 
 //ADMIN ENDPOINTS
 app.use("/api/admin" ,adminRoutes);
