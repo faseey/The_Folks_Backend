@@ -4,3 +4,4 @@ sqlalchemy
 pydantic
 langchain
 python-dotenv
+psycopg2-binary
