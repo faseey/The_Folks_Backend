@@ -1,7 +1,7 @@
 const jwt = require("jsonwebtoken")
 
 
-const secret = "fasih123"
+const secret = "fasih12345"
 
 
 function createTokenForUser(user){
