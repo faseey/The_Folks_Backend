@@ -48,23 +48,22 @@ app.post(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true })); 
 app.use(cookieParser());
-app.use(checkForAuthenticationCookie("token"));
 
 
 //USER ENDPOINTS
-app.use("/api/user" , userRoutes);
-app.use("/api/products", productRoutes);
-app.use("/api/cart", userOnly,cartRoutes);
-app.use("/api/order", userOnly,orderRoutes);
-app.use("/api/payment",paymentWebhookRouter);
+app.use("/api/user" ,checkForAuthenticationCookie("token"), userRoutes);
+app.use("/api/products", checkForAuthenticationCookie("token"),productRoutes);
+app.use("/api/cart", checkForAuthenticationCookie("token"),userOnly,cartRoutes);
+app.use("/api/order",checkForAuthenticationCookie("token"), userOnly,orderRoutes);
+app.use("/api/payment",checkForAuthenticationCookie("token"),paymentWebhookRouter);
 
 //ADMIN ENDPOINTS
-app.use("/api/admin" ,adminRoutes);
-app.use("/api/admin/dashboard" ,adminOnly,dashboardRoutes);
-app.use("/api/admin/users" ,adminOnly,adminUserRoutes);
-app.use("/api/admin/orders" ,adminOnly,adminOrderRoutes)
-app.use("/api/admin/category",adminOnly,adminCategoryRoutes)
-app.use("/api/admin/product",adminOnly,adminProductRoutes)
+app.use("/api/admin" ,checkForAuthenticationCookie("admin_token"),adminRoutes);
+app.use("/api/admin/dashboard" ,checkForAuthenticationCookie("admin_token"),adminOnly,dashboardRoutes);
+app.use("/api/admin/users" ,checkForAuthenticationCookie("admin_token"),adminOnly,adminUserRoutes);
+app.use("/api/admin/orders" ,checkForAuthenticationCookie("admin_token"),adminOnly,adminOrderRoutes)
+app.use("/api/admin/category",checkForAuthenticationCookie("admin_token"),adminOnly,adminCategoryRoutes)
+app.use("/api/admin/product",checkForAuthenticationCookie("admin_token"),adminOnly,adminProductRoutes)
 
 //CRON JOB
 

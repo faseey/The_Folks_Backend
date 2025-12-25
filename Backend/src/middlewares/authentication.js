@@ -15,6 +15,7 @@ function checkForAuthenticationCookie(tokenName) {
       if (!token) {
         token = req.cookies[tokenName];
       }
+      
 
       // No token found
       if (!token) {
@@ -34,7 +35,10 @@ function checkForAuthenticationCookie(tokenName) {
   };
 }
 function adminOnly(req, res, next) {
-    if (!req.user || req.user.role !== 'admin') {
+    if (!req.user ) {
+        return res.status(401).json({ error: "UnAuthorized" });
+    }
+    if (req.user.role !== 'admin') {
         return res.status(403).json({ error: "Forbidden" });
     }
     next();
@@ -43,8 +47,8 @@ function userOnly(req, res, next) {
     if (!req.user ) {
         return res.status(401).json({ error: "UnAuthorized" });
     }
-    if(req.user.role ==='admin'){
-     return res.status(403).json({ error: "UnAuthorized" });
+    if(req.user.role !=='customer'){
+     return res.status(403).json({ error: "Forbidden" });
 
     }
     next();

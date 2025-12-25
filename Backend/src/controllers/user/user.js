@@ -266,7 +266,6 @@ async function userSignout(req, res) {
 
 
 async function userInfo(req, res) {
-  console.log("in user info", req.user);
   const userId = req.user?.user_id;
   try {
     if (!userId) {
@@ -284,6 +283,8 @@ async function userInfo(req, res) {
     }
     if (!user.userProfile) {
       res.json({
+        email: user.email,
+        username:user.username,
         userProfile: null,
         needProfile: true,
       });

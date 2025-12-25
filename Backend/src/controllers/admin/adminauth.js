@@ -29,11 +29,11 @@ async function adminLogin(req, res) {
 
     // Password is correct!
     const token = createTokenForUser(user);
-    res.cookie("token", token, {
+    res.cookie("admin_token", token, {
       httpOnly: true,
       secure: true, // use false for Postman/localhost
       sameSite: "none",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge:  60* 60 * 1000,
     });
 
     return res.json({
