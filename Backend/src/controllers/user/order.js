@@ -47,7 +47,7 @@ async function createOrder(req, res) {
       const createdOrder = await tx.order.create({
         data: {
           user_id,
-          status: "pending",
+          status: "confirmed",
           subtotal,
           discount_total: discountTotal,
           tax_total: 0,

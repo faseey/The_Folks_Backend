@@ -238,7 +238,7 @@ async function finalizeReservation(paymentIntentId) {
         const order = await tx.order.create({
           data: {
             user_id: reservation.user_id,
-            status: "pending",
+            status: "confirmed",
             subtotal,
             discount_total: discountTotal,
             tax_total: 0,

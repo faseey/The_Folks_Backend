@@ -184,7 +184,7 @@ model CartItem {
 model Order {
   order_id       Int      @id @default(autoincrement())
   user_id        Int
-  status         String   @default("pending")
+  status         String   @default("confirmed")
   subtotal       Decimal  @db.Decimal(10, 2)
   discount_total Decimal  @db.Decimal(10, 2)
   shipping_fee   Decimal? @db.Decimal(10, 2)
