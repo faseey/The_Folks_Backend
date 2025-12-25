@@ -15,6 +15,7 @@ AVAILABLE CATEGORIES (Only 3):
 - shirts
 - hoodies  
 - pants
+-accessories
 
 REQUIRED OUTPUT COLUMNS (in this order): sku, name, price, image_url
 
@@ -30,7 +31,7 @@ SQL GENERATION RULES:
 9. No multiple statements, no comments, no CTEs unless necessary
 
 SEARCH TYPE DETECTION:
-- If query mentions "shirts", "hoodies", or "pants" → JOIN with "Category" table
+- If query mentions "shirts", "hoodies", "accessories",or "pants" → JOIN with "Category" table
 - If query mentions product names/colors/descriptions → Search in "Product" table
 - If query mentions gender (men/women) → Filter by p.gender
 
