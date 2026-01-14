@@ -10,5 +10,3 @@ src/public/uploads/
 /src/swagger.js
 /src/swaggerRoot.js
 
-Dockerfile
-.dockerignore
