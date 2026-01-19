@@ -25,8 +25,8 @@ async function streamPaymentStatus(req, res) {
 
   // Check if reservation already has a final status
   try {
-    const reservation = await prisma.reservation.findUnique({
-      where: { reservation_id: parseInt(reservationId) }
+    const reservation = await prisma.StockReservation.findUnique({
+      where: { id: parseInt(reservationId) }
     });
 
     if (reservation) {
