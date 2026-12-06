@@ -33,35 +33,38 @@ async def startup_event():
         print("Database connection failed" , e)
         raise e
     
-
-@app.get('/')
-async def root():
-    return{"message" : "Hello World"}
-
 @app.post('/api/product/search')
-async def search_product(search:SearchQuery):
+async def search_product(search: SearchQuery):
     try:
-        query =  search.query.strip()
+        query = search.query.strip()
 
         if not query or len(query) < 4:
             raise HTTPException(
                 status_code=400,
                 detail="Search query must be at least 4 characters long"
             )
-        
+
         result = run_sql_agent(query)
+
+        print("AGENT RESULT:", repr(result))
+        print("RESULT TYPE:", type(result))
+
         data = json.loads(result)
 
-        return {"success":True, "data":data}
-    
+        print("PARSED DATA:", data)
+
+        return {
+            "success": True,
+            "data": data
+        }
+
     except HTTPException:
         raise
+
     except Exception as e:
-
+        print("SEARCH ERROR:", repr(e))
         raise HTTPException(
-            status_code = 500,
-            detail = f"Seach Failed: {str(e)}"
-)
-
-
+            status_code=500,
+            detail=f"Search Failed: {str(e)}"
+        )
 
