@@ -11,7 +11,7 @@ import json
 app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://www.fasih.tech"],  # In production, replace with specific origins like ["http://localhost:3000"]
+    allow_origins=["https://folks.faseey.me"],  # In production, replace with specific origins like ["http://localhost:3000"]
     allow_credentials=True,
     allow_methods=["*"],  # Allows all methods including OPTIONS
     allow_headers=["*"],  # Allows all headers
